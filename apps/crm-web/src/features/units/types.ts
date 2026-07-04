@@ -49,6 +49,45 @@ export type BookingRow = {
   created_at?: string;
 };
 
+export type OperationalBookingHistoryRow = {
+  id: string;
+  unit_id: string;
+  workflow_status: "active" | "cancelled" | "superseded";
+  booking_date: string | null;
+  bba_date: string | null;
+  agreement_date: string | null;
+  broker_raw: string | null;
+  funding_raw: string | null;
+  funding_bucket: string | null;
+  status_raw: string | null;
+  status_bucket: string | null;
+  booking_note: string | null;
+  source_kind: "operational_booking";
+  created_at: string;
+  updated_at: string;
+  cancelled_at: string | null;
+  cancellation_note: string | null;
+  active_payment_plan_version_id: string | null;
+  active_payment_plan_version_no: number | null;
+  payment_plan_version_count: number;
+  active_payment_plan_line_count: number;
+  active_payment_plan_total: number;
+};
+
+export type OperationalPaymentPlanVersionHistoryRow = {
+  id: string;
+  booking_id: string;
+  unit_id: string;
+  version_no: number;
+  version_status: "active" | "superseded";
+  version_note: string | null;
+  created_at: string;
+  updated_at: string;
+  superseded_at: string | null;
+  line_count: number;
+  total_amount: number;
+};
+
 export type LoanRow = {
   id: string;
   unit_id: string;

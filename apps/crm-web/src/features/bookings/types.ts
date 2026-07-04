@@ -24,6 +24,7 @@ export type BookingPaymentPlanDraftLine = {
 };
 
 export type BookingWorkflowDraft = {
+  bookingId?: string;
   unitId: string;
   bookingDate: string;
   bbaDate: string;
@@ -42,4 +43,9 @@ export type BookingWorkflowDraft = {
 export type BookingValidationResult = {
   valid: boolean;
   errors: string[];
+};
+
+export type BookingCancelDraft = {
+  bookingId: string;
+  cancellationNote: string;
 };

@@ -1,10 +1,13 @@
-import { useMemo, useState } from "react";
-import { AlertTriangle, CalendarPlus, Edit3, FileSpreadsheet, Pencil, RefreshCw } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { AlertTriangle, Ban, CalendarPlus, Edit3, FileClock, FileSpreadsheet, Pencil, RefreshCw, X } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
 import type { AppProfile } from "../auth/profile";
 import { canManageBookings, canViewPii } from "../../lib/roles";
 import { compactText, formatCurrency, formatDate, formatNumber, formatPercent } from "../../lib/format";
+import { cancelOperationalBooking, useRefreshBookingWorkflow } from "../bookings/api";
 import { BookingWorkflowDrawer } from "../bookings/BookingWorkflowDrawer";
+import { createBookingDraftFromOperationalBooking, validateBookingCancelDraft } from "../bookings/bookingWorkflowModel";
+import type { BookingWorkflowDraft } from "../bookings/types";
 import { saveIssueReview, useUnitDetail } from "./api";
 import { CustomerEditDrawer, UnitEditDrawer } from "./EditDrawers";
 import { ExpandableSection } from "./ExpandableSection";
@@ -23,6 +26,8 @@ import type {
   CustomerRedacted,
   ImportIssue,
   IssueReview,
+  OperationalBookingHistoryRow,
+  OperationalPaymentPlanVersionHistoryRow,
   UnitRow,
 } from "./types";
 
@@ -34,9 +39,12 @@ type UnitDetailProps = {
 export function UnitDetail({ unit, profile }: UnitDetailProps) {
   const { session } = useAuth();
   const detail = useUnitDetail(unit?.unit_id ?? null, profile.role);
+  const refreshBookingWorkflow = useRefreshBookingWorkflow();
   const [unitDrawerOpen, setUnitDrawerOpen] = useState(false);
   const [customerDrawerOpen, setCustomerDrawerOpen] = useState(false);
   const [bookingDrawerOpen, setBookingDrawerOpen] = useState(false);
+  const [bookingEditDraft, setBookingEditDraft] = useState<BookingWorkflowDraft | null>(null);
+  const [bookingCancelOpen, setBookingCancelOpen] = useState(false);
 
   const totals = useMemo(() => {
     const demands = ledgerTotal(detail.data?.demands ?? [], "demand_amount");
@@ -67,7 +75,67 @@ export function UnitDetail({ unit, profile }: UnitDetailProps) {
   const paymentPlanTotalLabel = paymentPlanHasAmounts ? `Total ${formatCurrency(totals.paymentPlan)}` : undefined;
   const demandMetric = hasDemandRows ? totals.demands : unit.total_due_with_tax;
   const receiptMetric = hasReceiptRows ? totals.receipts : unit.amount_received_with_tax;
+  const activeOperationalBooking =
+    detail.data?.bookingHistory.find((booking) => booking.workflow_status === "active") ?? null;
   const canCreateBooking = canManageBookings(profile.role) && Boolean(detail.data) && !detail.data?.booking;
+  const canEditOperationalBooking = canManageBookings(profile.role) && Boolean(activeOperationalBooking);
+
+  function openCreateBooking() {
+    setBookingEditDraft(null);
+    setBookingDrawerOpen(true);
+  }
+
+  function openEditBooking() {
+    if (!activeOperationalBooking) return;
+    setBookingEditDraft(
+      createBookingDraftFromOperationalBooking({
+        bookingId: activeOperationalBooking.id,
+        unitId: activeOperationalBooking.unit_id,
+        bookingDate: activeOperationalBooking.booking_date,
+        bbaDate: activeOperationalBooking.bba_date,
+        agreementDate: activeOperationalBooking.agreement_date,
+        brokerRaw: activeOperationalBooking.broker_raw,
+        fundingRaw: activeOperationalBooking.funding_raw,
+        fundingBucket: activeOperationalBooking.funding_bucket,
+        statusRaw: activeOperationalBooking.status_raw,
+        statusBucket: activeOperationalBooking.status_bucket,
+        bookingNote: activeOperationalBooking.booking_note,
+        primaryCustomer: privilegedCustomer
+          ? {
+              nameRaw: privilegedCustomer.name_raw,
+              mobileRaw: privilegedCustomer.mobile_raw,
+              emailRaw: privilegedCustomer.email_raw,
+              panRaw: privilegedCustomer.pan_raw,
+              uidRaw: privilegedCustomer.uid_raw,
+              addressRaw: privilegedCustomer.address_raw,
+              cityRaw: privilegedCustomer.city_raw,
+            }
+          : null,
+        paymentPlanLines: (detail.data?.paymentPlan ?? []).map((line) => ({
+          dueDate: line.due_date,
+          milestoneRaw: line.milestone_raw,
+          basisRaw: line.basis_raw,
+          duePercent: line.due_percent,
+          baseAmount: line.base_amount,
+          serviceTaxAmount: line.service_tax_amount,
+          gstPercent: line.gst_percent,
+          gstAmount: line.gst_amount,
+          totalAmount: line.total_amount ?? line.due_amount,
+        })),
+      }),
+    );
+    setBookingDrawerOpen(true);
+  }
+
+  async function handleCancelBooking(cancellationNote: string) {
+    if (!activeOperationalBooking) return;
+    await cancelOperationalBooking({
+      bookingId: activeOperationalBooking.id,
+      cancellationNote,
+    });
+    await refreshBookingWorkflow();
+    setBookingCancelOpen(false);
+  }
 
   return (
     <aside className="detail-panel">
@@ -84,10 +152,22 @@ export function UnitDetail({ unit, profile }: UnitDetailProps) {
         </div>
         <div className="detail-actions">
           {canCreateBooking ? (
-            <button type="button" className="secondary-button compact" onClick={() => setBookingDrawerOpen(true)}>
+            <button type="button" className="secondary-button compact" onClick={openCreateBooking}>
               <CalendarPlus size={15} />
               Book Unit
             </button>
+          ) : null}
+          {canEditOperationalBooking ? (
+            <>
+              <button type="button" className="secondary-button compact" onClick={openEditBooking}>
+                <Pencil size={15} />
+                Edit Booking
+              </button>
+              <button type="button" className="secondary-button compact danger" onClick={() => setBookingCancelOpen(true)}>
+                <Ban size={15} />
+                Cancel Booking
+              </button>
+            </>
           ) : null}
           <button type="button" className="secondary-button compact" onClick={() => setUnitDrawerOpen(true)}>
             <Pencil size={15} />
@@ -147,6 +227,11 @@ export function UnitDetail({ unit, profile }: UnitDetailProps) {
               <Fact label="Status" value={statusLabel(unit.status_bucket)} />
               <Fact label="Sub-status" value={subStatusLabel(unit.current_status_raw)} />
             </Section>
+
+            <BookingHistoryCard
+              bookings={detail.data?.bookingHistory ?? []}
+              paymentPlanVersions={detail.data?.paymentPlanVersionHistory ?? []}
+            />
           </div>
 
           <section className="lower-grid">
@@ -223,11 +308,144 @@ export function UnitDetail({ unit, profile }: UnitDetailProps) {
           <BookingWorkflowDrawer
             open={bookingDrawerOpen}
             unitId={unit.unit_id}
+            initialDraft={bookingEditDraft}
             onClose={() => setBookingDrawerOpen(false)}
+          />
+          <BookingCancelDrawer
+            open={bookingCancelOpen}
+            booking={activeOperationalBooking}
+            onClose={() => setBookingCancelOpen(false)}
+            onSubmit={handleCancelBooking}
           />
         </>
       ) : null}
     </aside>
+  );
+}
+
+function BookingHistoryCard({
+  bookings,
+  paymentPlanVersions,
+}: {
+  bookings: OperationalBookingHistoryRow[];
+  paymentPlanVersions: OperationalPaymentPlanVersionHistoryRow[];
+}) {
+  return (
+    <section className="detail-card booking-history-card">
+      <div className="section-title-row">
+        <h3>Booking History</h3>
+        <FileClock size={15} />
+      </div>
+      {bookings.length ? (
+        <div className="history-list">
+          {bookings.slice(0, 4).map((booking) => (
+            <div key={booking.id} className="history-item">
+              <div>
+                <strong>{statusLabel(booking.status_bucket)}</strong>
+                <span>{booking.workflow_status.replace(/_/g, " ")}</span>
+              </div>
+              <p>
+                {formatDate(booking.booking_date)} · {compactText(booking.status_raw)} · Plan v
+                {booking.active_payment_plan_version_no ?? "-"} · {booking.active_payment_plan_line_count} rows ·{" "}
+                {formatCurrency(booking.active_payment_plan_total)}
+              </p>
+              {booking.cancellation_note ? <p>{booking.cancellation_note}</p> : null}
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="muted">No operational booking history.</p>
+      )}
+
+      {paymentPlanVersions.length ? (
+        <div className="version-list">
+          {paymentPlanVersions.slice(0, 5).map((version) => (
+            <span key={version.id} className={`version-pill ${version.version_status}`}>
+              v{version.version_no} · {version.version_status} · {version.line_count} rows ·{" "}
+              {formatCurrency(version.total_amount)}
+            </span>
+          ))}
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function BookingCancelDrawer({
+  open,
+  booking,
+  onClose,
+  onSubmit,
+}: {
+  open: boolean;
+  booking: OperationalBookingHistoryRow | null;
+  onClose: () => void;
+  onSubmit: (cancellationNote: string) => Promise<void>;
+}) {
+  const [cancellationNote, setCancellationNote] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+
+  useEffect(() => {
+    if (open) {
+      setCancellationNote("");
+      setErrors([]);
+    }
+  }, [open, booking?.id]);
+
+  if (!open || !booking) return null;
+
+  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const validation = validateBookingCancelDraft(cancellationNote);
+    if (!validation.valid) {
+      setErrors(validation.errors);
+      return;
+    }
+
+    setSaving(true);
+    setErrors([]);
+    try {
+      await onSubmit(cancellationNote);
+      setCancellationNote("");
+    } catch (error) {
+      setErrors([error instanceof Error ? error.message : "Unable to cancel booking."]);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div className="drawer-backdrop" role="presentation">
+      <aside className="drawer" aria-label={`Cancel booking ${booking.unit_id}`}>
+        <div className="drawer-header">
+          <h2>Cancel Booking {booking.unit_id}</h2>
+          <button type="button" className="icon-button" onClick={onClose} title="Close">
+            <X size={17} />
+          </button>
+        </div>
+        <form className="drawer-form" onSubmit={handleSubmit}>
+          <label>
+            <span>Cancellation Note</span>
+            <textarea
+              rows={5}
+              value={cancellationNote}
+              onChange={(event) => setCancellationNote(event.target.value)}
+            />
+          </label>
+          {errors.length ? (
+            <div className="form-error">
+              {errors.map((error) => (
+                <div key={error}>{error}</div>
+              ))}
+            </div>
+          ) : null}
+          <button type="submit" className="primary-button danger" disabled={saving}>
+            Cancel booking
+          </button>
+        </form>
+      </aside>
+    </div>
   );
 }
 

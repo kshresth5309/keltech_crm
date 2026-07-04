@@ -1,8 +1,43 @@
 import type {
+  BookingCancelDraft,
   BookingPaymentPlanDraftLine,
   BookingValidationResult,
   BookingWorkflowDraft,
 } from "./types";
+
+type OperationalBookingDraftSource = {
+  bookingId: string;
+  unitId: string;
+  bookingDate: string | null;
+  bbaDate: string | null;
+  agreementDate: string | null;
+  brokerRaw: string | null;
+  fundingRaw: string | null;
+  fundingBucket: string | null;
+  statusRaw: string | null;
+  statusBucket: string | null;
+  bookingNote: string | null;
+  primaryCustomer?: {
+    nameRaw: string | null;
+    mobileRaw: string | null;
+    emailRaw: string | null;
+    panRaw: string | null;
+    uidRaw: string | null;
+    addressRaw: string | null;
+    cityRaw: string | null;
+  } | null;
+  paymentPlanLines: Array<{
+    dueDate: string | null;
+    milestoneRaw: string | null;
+    basisRaw: string | null;
+    duePercent: number | string | null;
+    baseAmount: number | string | null;
+    serviceTaxAmount: number | string | null;
+    gstPercent: number | string | null;
+    gstAmount: number | string | null;
+    totalAmount: number | string | null;
+  }>;
+};
 
 export function createEmptyBookingDraft(unitId: string): BookingWorkflowDraft {
   return {
@@ -34,6 +69,52 @@ export function createEmptyBookingDraft(unitId: string): BookingWorkflowDraft {
   };
 }
 
+export function createBookingDraftFromOperationalBooking(
+  source: OperationalBookingDraftSource,
+): BookingWorkflowDraft {
+  const draft = createEmptyBookingDraft(source.unitId);
+  const primaryCustomer = source.primaryCustomer;
+
+  return {
+    ...draft,
+    bookingId: source.bookingId,
+    bookingDate: source.bookingDate ?? "",
+    bbaDate: source.bbaDate ?? "",
+    agreementDate: source.agreementDate ?? "",
+    brokerRaw: source.brokerRaw ?? "",
+    fundingRaw: source.fundingRaw ?? "",
+    fundingBucket: source.fundingBucket ?? "",
+    statusRaw: source.statusRaw ?? "Booked",
+    statusBucket: source.statusBucket ?? "sold",
+    bookingNote: source.bookingNote ?? "",
+    customers: [
+      {
+        applicantKind: "primary",
+        sequenceNo: 1,
+        nameRaw: primaryCustomer?.nameRaw ?? "",
+        mobileRaw: primaryCustomer?.mobileRaw ?? "",
+        emailRaw: primaryCustomer?.emailRaw ?? "",
+        panRaw: primaryCustomer?.panRaw ?? "",
+        uidRaw: primaryCustomer?.uidRaw ?? "",
+        addressRaw: primaryCustomer?.addressRaw ?? "",
+        cityRaw: primaryCustomer?.cityRaw ?? "",
+      },
+    ],
+    paymentPlanLines: source.paymentPlanLines.map((line, index) => ({
+      localId: `existing-${index + 1}`,
+      dueDate: line.dueDate ?? "",
+      milestoneRaw: line.milestoneRaw ?? "",
+      basisRaw: line.basisRaw ?? "",
+      duePercent: stringValue(line.duePercent),
+      baseAmount: stringValue(line.baseAmount),
+      serviceTaxAmount: stringValue(line.serviceTaxAmount),
+      gstPercent: stringValue(line.gstPercent),
+      gstAmount: stringValue(line.gstAmount),
+      totalAmount: stringValue(line.totalAmount),
+    })),
+  };
+}
+
 export function validateBookingDraft(draft: BookingWorkflowDraft): BookingValidationResult {
   const errors: string[] = [];
   const primaryCustomer = draft.customers.find((customer) => customer.applicantKind === "primary");
@@ -48,6 +129,30 @@ export function validateBookingDraft(draft: BookingWorkflowDraft): BookingValida
 }
 
 export function buildCreateOperationalBookingPayload(draft: BookingWorkflowDraft) {
+  return buildOperationalBookingPayload(draft);
+}
+
+export function buildUpdateOperationalBookingPayload(draft: BookingWorkflowDraft) {
+  return {
+    booking_id: draft.bookingId,
+    ...buildOperationalBookingPayload(draft),
+  };
+}
+
+export function validateBookingCancelDraft(cancellationNote: string): BookingValidationResult {
+  const errors: string[] = [];
+  if (!cancellationNote.trim()) errors.push("Cancellation note is required.");
+  return { valid: errors.length === 0, errors };
+}
+
+export function buildCancelOperationalBookingPayload(draft: BookingCancelDraft) {
+  return {
+    booking_id: draft.bookingId,
+    cancellation_note: draft.cancellationNote.trim(),
+  };
+}
+
+function buildOperationalBookingPayload(draft: BookingWorkflowDraft) {
   return {
     unit_id: draft.unitId,
     booking_date: blankToNull(draft.bookingDate),
@@ -111,4 +216,8 @@ function parseNullableNumber(value: string) {
   if (!trimmed) return null;
   const parsed = Number(trimmed);
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+function stringValue(value: number | string | null | undefined) {
+  return value === null || value === undefined ? "" : String(value);
 }

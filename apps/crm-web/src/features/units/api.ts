@@ -11,6 +11,8 @@ import type {
   IssueReview,
   LoanRow,
   OfficeRemark,
+  OperationalBookingHistoryRow,
+  OperationalPaymentPlanVersionHistoryRow,
   PaymentPlanMilestone,
   ReceiptLine,
   UnitFieldEditPayload,
@@ -28,6 +30,8 @@ export type UnitDetailData = {
   remarks: OfficeRemark[];
   issues: ImportIssue[];
   issueReviews: IssueReview[];
+  bookingHistory: OperationalBookingHistoryRow[];
+  paymentPlanVersionHistory: OperationalPaymentPlanVersionHistoryRow[];
 };
 
 export function useUnits() {
@@ -60,6 +64,8 @@ export function useUnitDetail(unitId: string | null, role: AppRole | null | unde
         remarkResult,
         issueResult,
         customerResult,
+        bookingHistoryResult,
+        paymentPlanVersionHistoryResult,
       ] = await Promise.all([
         supabase
           .from("effective_bookings")
@@ -100,9 +106,29 @@ export function useUnitDetail(unitId: string | null, role: AppRole | null | unde
           .eq("unit_id", unitId!)
           .order("severity", { ascending: false }),
         readCustomer(unitId!, role),
+        supabase
+          .from("operational_booking_history")
+          .select("id,unit_id,workflow_status,booking_date,bba_date,agreement_date,broker_raw,funding_raw,funding_bucket,status_raw,status_bucket,booking_note,source_kind,created_at,updated_at,cancelled_at,cancellation_note,active_payment_plan_version_id,active_payment_plan_version_no,payment_plan_version_count,active_payment_plan_line_count,active_payment_plan_total")
+          .eq("unit_id", unitId!)
+          .order("created_at", { ascending: false }),
+        supabase
+          .from("operational_payment_plan_version_history")
+          .select("id,booking_id,unit_id,version_no,version_status,version_note,created_at,updated_at,superseded_at,line_count,total_amount")
+          .eq("unit_id", unitId!)
+          .order("version_no", { ascending: false }),
       ]);
 
-      for (const result of [bookingResult, loanResult, demandResult, receiptResult, paymentPlanResult, remarkResult, issueResult]) {
+      for (const result of [
+        bookingResult,
+        loanResult,
+        demandResult,
+        receiptResult,
+        paymentPlanResult,
+        remarkResult,
+        issueResult,
+        bookingHistoryResult,
+        paymentPlanVersionHistoryResult,
+      ]) {
         if (result.error) throw result.error;
       }
 
@@ -120,6 +146,8 @@ export function useUnitDetail(unitId: string | null, role: AppRole | null | unde
         issueReviews,
         customer: customerResult.customer,
         customerMode: customerResult.mode,
+        bookingHistory: (bookingHistoryResult.data ?? []) as OperationalBookingHistoryRow[],
+        paymentPlanVersionHistory: (paymentPlanVersionHistoryResult.data ?? []) as OperationalPaymentPlanVersionHistoryRow[],
       } satisfies UnitDetailData;
     },
   });

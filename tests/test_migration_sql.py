@@ -189,6 +189,69 @@ class MigrationSqlTests(unittest.TestCase):
             self.assertIn("security_invoker = true", normalized)
             self.assertIn(f"grant select on public.{view} to authenticated", normalized)
 
+    def test_operational_booking_history_edit_cancel_migration_is_safe(self):
+        sql = (
+            BASE_DIR / "migrations" / "007_booking_history_edit_cancel.sql"
+        ).read_text(encoding="utf-8")
+        normalized = " ".join(sql.lower().split())
+
+        for function_name in [
+            "update_operational_booking",
+            "cancel_operational_booking",
+        ]:
+            self.assertIn(
+                f"create or replace function public.{function_name}",
+                normalized,
+            )
+            self.assertIn(
+                f"grant execute on function public.{function_name}(jsonb) to authenticated",
+                normalized,
+            )
+
+        for view in [
+            "operational_booking_history",
+            "operational_payment_plan_version_history",
+        ]:
+            self.assertIn(f"create or replace view public.{view}", normalized)
+            self.assertIn("security_invoker = true", normalized)
+            self.assertIn(f"grant select on public.{view} to authenticated", normalized)
+
+        self.assertIn("crm_private.has_app_role(array['admin', 'management'])", normalized)
+        self.assertIn("version_status = 'superseded'", normalized)
+        self.assertIn("workflow_status = 'cancelled'", normalized)
+        self.assertIn("cancellation_note", normalized)
+        self.assertNotIn("service_role", normalized)
+
+    def test_operational_booking_history_edit_cancel_does_not_mutate_import_tables(self):
+        sql = (
+            BASE_DIR / "migrations" / "007_booking_history_edit_cancel.sql"
+        ).read_text(encoding="utf-8")
+        normalized = " ".join(sql.lower().split())
+
+        forbidden_fragments = [
+            "insert into public.units",
+            "update public.units",
+            "delete from public.units",
+            "insert into public.customers",
+            "update public.customers",
+            "delete from public.customers",
+            "insert into public.bookings",
+            "update public.bookings",
+            "delete from public.bookings",
+            "insert into public.payment_plan_milestones",
+            "update public.payment_plan_milestones",
+            "delete from public.payment_plan_milestones",
+            "insert into public.receipt_lines",
+            "update public.receipt_lines",
+            "delete from public.receipt_lines",
+            "insert into public.demand_lines",
+            "update public.demand_lines",
+            "delete from public.demand_lines",
+        ]
+
+        for fragment in forbidden_fragments:
+            self.assertNotIn(fragment, normalized)
+
 
 if __name__ == "__main__":
     unittest.main()

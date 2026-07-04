@@ -794,6 +794,16 @@ p {
   min-height: 34px;
 }
 
+.secondary-button.danger {
+  color: #b22d37;
+  border-color: #f4b9bd;
+  background: #fff8f8;
+}
+
+.primary-button.danger {
+  background: #b22d37;
+}
+
 .text-button {
   min-height: 32px;
   padding: 0 4px;
@@ -1004,6 +1014,78 @@ p {
   gap: 8px;
   color: #68778e;
   font-size: 12px;
+}
+
+.booking-history-card {
+  grid-column: 1 / -1;
+}
+
+.booking-history-card .section-title-row svg {
+  color: #68778e;
+}
+
+.history-list {
+  display: grid;
+  gap: 10px;
+}
+
+.history-item {
+  display: grid;
+  gap: 4px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #edf1f6;
+}
+
+.history-item:last-child {
+  border-bottom: 0;
+}
+
+.history-item div,
+.version-list {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.history-item strong {
+  color: #17233a;
+  font-size: 13px;
+}
+
+.history-item span,
+.history-item p {
+  color: #64748b;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+.version-list {
+  margin-top: 10px;
+}
+
+.version-pill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 8px;
+  border: 1px solid #d4ddea;
+  border-radius: 7px;
+  color: #53627a;
+  background: #f8fafd;
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.version-pill.active {
+  color: #0f6b38;
+  border-color: #b8e5c8;
+  background: #e5f6ec;
+}
+
+.version-pill.superseded {
+  color: #68778e;
+  background: #eef2f6;
 }
 
 @media (max-width: 760px) {

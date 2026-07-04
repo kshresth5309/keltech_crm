@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Plus, Trash2, X } from "lucide-react";
 import { compactText, formatCurrency, formatPercent } from "../../lib/format";
 import { normalizePaymentPlan } from "../units/paymentPlanNormalizer";
-import { createOperationalBooking, useRefreshBookingWorkflow } from "./api";
+import { createOperationalBooking, updateOperationalBooking, useRefreshBookingWorkflow } from "./api";
 import { createEmptyBookingDraft, validateBookingDraft } from "./bookingWorkflowModel";
 import type {
   BookingCustomerDraft,
@@ -13,23 +13,25 @@ import type {
 type BookingWorkflowDrawerProps = {
   open: boolean;
   unitId: string;
+  initialDraft?: BookingWorkflowDraft | null;
   onClose: () => void;
 };
 
 type CustomerTextField = Exclude<keyof BookingCustomerDraft, "applicantKind" | "sequenceNo">;
 
-export function BookingWorkflowDrawer({ open, unitId, onClose }: BookingWorkflowDrawerProps) {
+export function BookingWorkflowDrawer({ open, unitId, initialDraft, onClose }: BookingWorkflowDrawerProps) {
   const refresh = useRefreshBookingWorkflow();
-  const [draft, setDraft] = useState<BookingWorkflowDraft>(() => createEmptyBookingDraft(unitId));
+  const [draft, setDraft] = useState<BookingWorkflowDraft>(() => initialDraft ?? createEmptyBookingDraft(unitId));
   const [saving, setSaving] = useState(false);
   const [errors, setErrors] = useState<string[]>([]);
+  const isEdit = Boolean(draft.bookingId);
 
   useEffect(() => {
     if (open) {
-      setDraft(createEmptyBookingDraft(unitId));
+      setDraft(initialDraft ?? createEmptyBookingDraft(unitId));
       setErrors([]);
     }
-  }, [open, unitId]);
+  }, [open, unitId, initialDraft]);
 
   if (!open) return null;
 
@@ -44,7 +46,11 @@ export function BookingWorkflowDrawer({ open, unitId, onClose }: BookingWorkflow
     setSaving(true);
     setErrors([]);
     try {
-      await createOperationalBooking(draft);
+      if (draft.bookingId) {
+        await updateOperationalBooking(draft);
+      } else {
+        await createOperationalBooking(draft);
+      }
       await refresh();
       onClose();
     } catch (error) {
@@ -76,7 +82,7 @@ export function BookingWorkflowDrawer({ open, unitId, onClose }: BookingWorkflow
     <div className="drawer-backdrop" role="presentation">
       <aside className="drawer booking-drawer" aria-label={`Book ${unitId}`}>
         <div className="drawer-header">
-          <h2>Book {unitId}</h2>
+          <h2>{isEdit ? "Edit Booking" : "Book"} {unitId}</h2>
           <button type="button" className="icon-button" onClick={onClose} title="Close">
             <X size={17} />
           </button>
@@ -152,7 +158,7 @@ export function BookingWorkflowDrawer({ open, unitId, onClose }: BookingWorkflow
           ) : null}
 
           <button type="submit" className="primary-button" disabled={saving}>
-            Create booking
+            {isEdit ? "Save booking" : "Create booking"}
           </button>
         </form>
       </aside>
