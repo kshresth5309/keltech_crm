@@ -1,0 +1,201 @@
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { supabase } from "../../lib/supabase";
+import { canViewPii, type AppRole } from "../../lib/roles";
+import type {
+  BookingRow,
+  CustomerFieldEditPayload,
+  CustomerPrivileged,
+  CustomerRedacted,
+  DemandLine,
+  ImportIssue,
+  IssueReview,
+  LoanRow,
+  OfficeRemark,
+  PaymentPlanMilestone,
+  ReceiptLine,
+  UnitFieldEditPayload,
+  UnitRow,
+} from "./types";
+
+export type UnitDetailData = {
+  booking: BookingRow | null;
+  loan: LoanRow | null;
+  customer: CustomerPrivileged | CustomerRedacted | null;
+  customerMode: "privileged" | "redacted";
+  demands: DemandLine[];
+  receipts: ReceiptLine[];
+  paymentPlan: PaymentPlanMilestone[];
+  remarks: OfficeRemark[];
+  issues: ImportIssue[];
+  issueReviews: IssueReview[];
+};
+
+export function useUnits() {
+  return useQuery({
+    queryKey: ["units"],
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("effective_units")
+        .select("*")
+        .order("tower", { ascending: true })
+        .order("unit_id", { ascending: true });
+
+      if (error) throw error;
+      return (data ?? []) as UnitRow[];
+    },
+  });
+}
+
+export function useUnitDetail(unitId: string | null, role: AppRole | null | undefined) {
+  return useQuery({
+    queryKey: ["unit-detail", unitId, role],
+    enabled: Boolean(unitId && role),
+    queryFn: async () => {
+      const [
+        bookingResult,
+        loanResult,
+        demandResult,
+        receiptResult,
+        paymentPlanResult,
+        remarkResult,
+        issueResult,
+        customerResult,
+      ] = await Promise.all([
+        supabase
+          .from("effective_bookings")
+          .select("id,unit_id,booking_date,bba_date,agreement_date,broker_raw,source_kind,source_file,source_sheet,source_row,created_at")
+          .eq("unit_id", unitId!)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from("loans")
+          .select("id,unit_id,funding_raw,funding_bucket,loan_branch_raw,lender_raw,sanction_amount,sanction_date,source_file,source_sheet,source_row")
+          .eq("unit_id", unitId!)
+          .limit(1)
+          .maybeSingle(),
+        supabase
+          .from("demand_lines")
+          .select("id,unit_id,sequence_no,section_raw,demand_date,demand_amount,raw_values,source_file,source_sheet,source_row")
+          .eq("unit_id", unitId!)
+          .order("sequence_no", { ascending: true }),
+        supabase
+          .from("receipt_lines")
+          .select("id,unit_id,sequence_no,receipt_date,receipt_no_raw,debit_amount,credit_amount,raw_values,source_file,source_sheet,source_row")
+          .eq("unit_id", unitId!)
+          .order("sequence_no", { ascending: true }),
+        supabase
+          .from("effective_payment_plan_rows")
+          .select("id,unit_id,sequence_no,due_date,milestone_raw,milestone_bucket,basis_raw,due_percent,base_amount,service_tax_amount,gst_percent,gst_amount,total_amount,due_amount,raw_values,source_kind,source_file,source_sheet,source_row")
+          .eq("unit_id", unitId!)
+          .order("sequence_no", { ascending: true }),
+        supabase
+          .from("office_remarks")
+          .select("id,unit_id,remark_text,remark_source,print_date,source_row")
+          .eq("unit_id", unitId!)
+          .order("print_date", { ascending: false }),
+        supabase
+          .from("import_issues")
+          .select("id,unit_id,issue_type,severity,status,details,recommended_action,source_file,source_sheet,source_row")
+          .eq("unit_id", unitId!)
+          .order("severity", { ascending: false }),
+        readCustomer(unitId!, role),
+      ]);
+
+      for (const result of [bookingResult, loanResult, demandResult, receiptResult, paymentPlanResult, remarkResult, issueResult]) {
+        if (result.error) throw result.error;
+      }
+
+      const issues = (issueResult.data ?? []) as ImportIssue[];
+      const issueReviews = await readIssueReviews(issues.map((issue) => issue.id));
+
+      return {
+        booking: bookingResult.data as BookingRow | null,
+        loan: loanResult.data as LoanRow | null,
+        demands: (demandResult.data ?? []) as DemandLine[],
+        receipts: (receiptResult.data ?? []) as ReceiptLine[],
+        paymentPlan: (paymentPlanResult.data ?? []) as PaymentPlanMilestone[],
+        remarks: (remarkResult.data ?? []) as OfficeRemark[],
+        issues,
+        issueReviews,
+        customer: customerResult.customer,
+        customerMode: customerResult.mode,
+      } satisfies UnitDetailData;
+    },
+  });
+}
+
+export function useRefreshUnits() {
+  const queryClient = useQueryClient();
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ["units"] }),
+      queryClient.invalidateQueries({ queryKey: ["unit-detail"] }),
+    ]);
+}
+
+export async function saveUnitEdit(payload: UnitFieldEditPayload) {
+  const { error } = await supabase.from("unit_field_edits").upsert(payload, {
+    onConflict: "unit_id",
+  });
+  if (error) throw error;
+}
+
+export async function saveCustomerEdit(payload: CustomerFieldEditPayload) {
+  const { error } = await supabase.from("customer_field_edits").upsert(payload, {
+    onConflict: "unit_id",
+  });
+  if (error) throw error;
+}
+
+export async function saveIssueReview(
+  issueId: string,
+  status: IssueReview["status"],
+  reviewNote: string | null,
+  userId: string,
+) {
+  const { error } = await supabase.from("issue_reviews").upsert(
+    {
+      issue_id: issueId,
+      status,
+      review_note: reviewNote,
+      updated_by: userId,
+    },
+    { onConflict: "issue_id" },
+  );
+  if (error) throw error;
+}
+
+async function readCustomer(unitId: string, role: AppRole | null | undefined) {
+  if (canViewPii(role)) {
+    const { data, error } = await supabase
+      .from("effective_customers_privileged")
+      .select("*")
+      .eq("unit_id", unitId)
+      .maybeSingle();
+
+    if (error) throw error;
+    return { customer: data as CustomerPrivileged | null, mode: "privileged" as const };
+  }
+
+  const { data, error } = await supabase
+    .from("customer_redactions")
+    .select("*")
+    .eq("unit_id", unitId)
+    .maybeSingle();
+
+  if (error) throw error;
+  return { customer: data as CustomerRedacted | null, mode: "redacted" as const };
+}
+
+async function readIssueReviews(issueIds: string[]) {
+  if (!issueIds.length) return [];
+
+  const { data, error } = await supabase
+    .from("issue_reviews")
+    .select("issue_id,status,review_note")
+    .in("issue_id", issueIds);
+
+  if (error) throw error;
+  return (data ?? []) as IssueReview[];
+}
