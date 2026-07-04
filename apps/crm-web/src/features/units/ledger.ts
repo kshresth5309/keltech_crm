@@ -73,9 +73,11 @@ export function demandTotalAmount(row: {
 }
 
 export function receiptModeOfPayment(row: {
+  mode_of_payment_raw?: string | null;
   receipt_no_raw?: string | null;
   raw_values?: RawValues;
 }) {
+  if (row.mode_of_payment_raw?.trim()) return row.mode_of_payment_raw.trim();
   const rawMode = rawValue(row.raw_values, "c7");
   if (rawMode !== null && rawMode !== undefined && rawMode !== "") return String(rawMode);
   return row.receipt_no_raw?.trim() || "-";
@@ -98,10 +100,14 @@ export function receiptCreditAmount(row: {
 export function receiptTotalReceivedAmount(row: {
   debit_amount?: number | string | null;
   credit_amount?: number | string | null;
+  total_received_amount?: number | string | null;
   raw_values?: RawValues;
 }) {
   const rawTotal = rawNumber(row.raw_values, "c10");
   if (rawTotal !== null) return rawTotal;
+
+  const typedTotal = numericValue(row.total_received_amount);
+  if (typedTotal !== null) return typedTotal;
 
   const debitAmount = numericValue(row.debit_amount) ?? 0;
   const creditAmount = numericValue(row.credit_amount) ?? 0;

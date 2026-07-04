@@ -177,6 +177,6 @@ function PaymentPlanCells({ row }: { row: LedgerPaymentPlanRow }) {
 
 function ledgerSource(row: { source_kind?: string | null; source_file: string; source_sheet: string; source_row: number | null }) {
   const sourceRow = row.source_row ? `row ${row.source_row}` : "row -";
-  const sourceKind = row.source_kind === "operational_booking" ? "operational" : "imported";
+  const sourceKind = row.source_kind?.startsWith("operational") ? "operational" : "imported";
   return `${sourceKind}: ${row.source_file} / ${row.source_sheet} / ${sourceRow}`;
 }

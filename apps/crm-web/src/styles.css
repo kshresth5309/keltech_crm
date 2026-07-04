@@ -811,6 +811,10 @@ p {
   background: transparent;
 }
 
+.text-button.danger-text {
+  color: #b22d37;
+}
+
 .icon-button {
   width: 38px;
   height: 38px;

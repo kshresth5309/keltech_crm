@@ -78,9 +78,13 @@ export type LedgerReceiptRow = {
   sequence_no: number;
   receipt_date: string | null;
   receipt_no_raw: string | null;
+  mode_of_payment_raw: string | null;
   debit_amount: number | null;
   credit_amount: number | null;
+  total_received_amount: number | null;
+  receipt_note: string | null;
   raw_values: Record<string, unknown>;
+  source_kind: "imported_excel" | "operational_receipt";
   source_file: string;
   source_sheet: string;
   source_row: number | null;

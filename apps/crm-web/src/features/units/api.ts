@@ -13,6 +13,7 @@ import type {
   OfficeRemark,
   OperationalBookingHistoryRow,
   OperationalPaymentPlanVersionHistoryRow,
+  OperationalReceiptHistoryRow,
   PaymentPlanMilestone,
   ReceiptLine,
   UnitFieldEditPayload,
@@ -32,6 +33,7 @@ export type UnitDetailData = {
   issueReviews: IssueReview[];
   bookingHistory: OperationalBookingHistoryRow[];
   paymentPlanVersionHistory: OperationalPaymentPlanVersionHistoryRow[];
+  receiptHistory: OperationalReceiptHistoryRow[];
 };
 
 export function useUnits() {
@@ -66,6 +68,7 @@ export function useUnitDetail(unitId: string | null, role: AppRole | null | unde
         customerResult,
         bookingHistoryResult,
         paymentPlanVersionHistoryResult,
+        receiptHistoryResult,
       ] = await Promise.all([
         supabase
           .from("effective_bookings")
@@ -86,8 +89,8 @@ export function useUnitDetail(unitId: string | null, role: AppRole | null | unde
           .eq("unit_id", unitId!)
           .order("sequence_no", { ascending: true }),
         supabase
-          .from("receipt_lines")
-          .select("id,unit_id,sequence_no,receipt_date,receipt_no_raw,debit_amount,credit_amount,raw_values,source_file,source_sheet,source_row")
+          .from("effective_receipt_rows")
+          .select("id,unit_id,sequence_no,receipt_date,receipt_no_raw,mode_of_payment_raw,debit_amount,credit_amount,total_received_amount,receipt_note,raw_values,source_kind,source_file,source_sheet,source_row")
           .eq("unit_id", unitId!)
           .order("sequence_no", { ascending: true }),
         supabase
@@ -116,6 +119,11 @@ export function useUnitDetail(unitId: string | null, role: AppRole | null | unde
           .select("id,booking_id,unit_id,version_no,version_status,version_note,created_at,updated_at,superseded_at,line_count,total_amount")
           .eq("unit_id", unitId!)
           .order("version_no", { ascending: false }),
+        supabase
+          .from("operational_receipt_history")
+          .select("id,unit_id,workflow_status,supersedes_receipt_id,sequence_no,receipt_date,receipt_no_raw,mode_of_payment_raw,debit_amount,credit_amount,total_received_amount,receipt_note,source_kind,created_at,updated_at,cancelled_at,cancellation_note")
+          .eq("unit_id", unitId!)
+          .order("created_at", { ascending: false }),
       ]);
 
       for (const result of [
@@ -128,6 +136,7 @@ export function useUnitDetail(unitId: string | null, role: AppRole | null | unde
         issueResult,
         bookingHistoryResult,
         paymentPlanVersionHistoryResult,
+        receiptHistoryResult,
       ]) {
         if (result.error) throw result.error;
       }
@@ -148,6 +157,7 @@ export function useUnitDetail(unitId: string | null, role: AppRole | null | unde
         customerMode: customerResult.mode,
         bookingHistory: (bookingHistoryResult.data ?? []) as OperationalBookingHistoryRow[],
         paymentPlanVersionHistory: (paymentPlanVersionHistoryResult.data ?? []) as OperationalPaymentPlanVersionHistoryRow[],
+        receiptHistory: (receiptHistoryResult.data ?? []) as OperationalReceiptHistoryRow[],
       } satisfies UnitDetailData;
     },
   });

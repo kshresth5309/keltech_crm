@@ -98,6 +98,20 @@ describe("ledger helpers", () => {
     expect(receiptTotalReceivedAmount(row)).toBe(100000);
   });
 
+  it("prefers typed operational receipt mode and total values when present", () => {
+    const row = {
+      receipt_no_raw: "QA-001",
+      mode_of_payment_raw: "RTGS UTR 123",
+      debit_amount: null,
+      credit_amount: 250000,
+      total_received_amount: 250000,
+      raw_values: {},
+    };
+
+    expect(receiptModeOfPayment(row)).toBe("RTGS UTR 123");
+    expect(receiptTotalReceivedAmount(row)).toBe(250000);
+  });
+
   it("falls back to payment plan raw values for due fields", () => {
     const row = {
       due_percent: null,

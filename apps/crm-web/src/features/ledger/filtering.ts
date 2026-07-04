@@ -83,7 +83,15 @@ function matchesRowSearch(row: LedgerRow, searchValue: string) {
   ];
 
   if ("section_raw" in row) commonValues.push(row.section_raw, row.demand_date);
-  if ("receipt_no_raw" in row) commonValues.push(row.receipt_no_raw, row.receipt_date);
+  if ("receipt_no_raw" in row) {
+    commonValues.push(
+      row.receipt_no_raw,
+      row.receipt_date,
+      row.mode_of_payment_raw,
+      row.total_received_amount,
+      row.receipt_note,
+    );
+  }
   if ("milestone_raw" in row) {
     const normalized = normalizePaymentPlan(row);
     commonValues.push(
