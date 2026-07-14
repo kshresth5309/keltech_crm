@@ -16,6 +16,7 @@ import {
   validateReceiptCancelDraft,
 } from "../receipts/receiptWorkflowModel";
 import type { ReceiptWorkflowDraft } from "../receipts/types";
+import { ConstructionUnitVisibility } from "../construction/ConstructionUnitVisibility";
 import { saveIssueReview, useUnitDetail } from "./api";
 import { CustomerEditDrawer, UnitEditDrawer } from "./EditDrawers";
 import { ExpandableSection } from "./ExpandableSection";
@@ -304,6 +305,12 @@ export function UnitDetail({ unit, profile }: UnitDetailProps) {
               }
             />
           </div>
+
+          <ConstructionUnitVisibility
+            progress={detail.data?.constructionProgress ?? []}
+            history={detail.data?.constructionHistory ?? []}
+            triggers={detail.data?.constructionTriggers ?? []}
+          />
 
           <section className="lower-grid">
             <Remarks remarks={detail.data?.remarks ?? []} />

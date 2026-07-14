@@ -8,6 +8,7 @@ import { demandColumns, paymentPlanColumns, receiptColumns } from "../units/ledg
 import { LedgerMiniTable } from "../units/LedgerMiniTable";
 import { StatusBadge } from "../units/StatusBadge";
 import { useLedgerUnitDetail } from "./api";
+import { ConstructionUnitVisibility } from "../construction/ConstructionUnitVisibility";
 import type { LedgerUnitSummary } from "./types";
 
 type LedgerUnitPanelProps = {
@@ -114,6 +115,13 @@ export function LedgerUnitPanel({ unit, role }: LedgerUnitPanelProps) {
               />
             </ExpandableSection>
           </section>
+
+          <ConstructionUnitVisibility
+            compact
+            progress={detail.data?.constructionProgress ?? []}
+            history={detail.data?.constructionHistory ?? []}
+            triggers={detail.data?.constructionTriggers ?? []}
+          />
 
           <SourceTraceBlock unit={unit} />
         </>

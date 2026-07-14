@@ -1,5 +1,21 @@
 import { describe, expect, it } from "vitest";
-import { canManageBookings, canViewPii, roleLabel } from "./roles";
+import {
+  canManageAllCollections,
+  canManageAssignedCollectionWork,
+  canManageBookings,
+  canManageCollectionProgress,
+  canManageCollections,
+  canManageConstructionConfiguration,
+  canManageConstructionProgress,
+  canViewManagementDashboard,
+  canViewAllCollections,
+  canViewAssignedCollections,
+  canViewCollections,
+  canViewConstruction,
+  canViewCrmNotifications,
+  canViewPii,
+  roleLabel,
+} from "./roles";
 
 describe("role helpers", () => {
   it("allows only privileged roles to read full PII", () => {
@@ -12,7 +28,29 @@ describe("role helpers", () => {
 
   it("renders stable role labels", () => {
     expect(roleLabel("crm_staff")).toBe("CRM Staff");
+    expect(roleLabel("construction_head")).toBe("Construction Head");
     expect(roleLabel(null)).toBe("Inactive");
+  });
+
+  it("scopes construction access and writes by operational role", () => {
+    expect(canViewConstruction("construction_head")).toBe(true);
+    expect(canViewConstruction("admin")).toBe(true);
+    expect(canViewConstruction("management")).toBe(true);
+    expect(canViewConstruction("crm_staff")).toBe(true);
+    expect(canViewConstruction("accounts")).toBe(false);
+    expect(canViewConstruction("legal")).toBe(false);
+    expect(canViewConstruction(null)).toBe(false);
+
+    expect(canManageConstructionProgress("construction_head")).toBe(true);
+    expect(canManageConstructionProgress("admin")).toBe(true);
+    expect(canManageConstructionProgress("management")).toBe(true);
+    expect(canManageConstructionProgress("crm_staff")).toBe(false);
+    expect(canManageConstructionProgress("accounts")).toBe(false);
+
+    expect(canManageConstructionConfiguration("admin")).toBe(true);
+    expect(canManageConstructionConfiguration("management")).toBe(true);
+    expect(canManageConstructionConfiguration("construction_head")).toBe(false);
+    expect(canManageConstructionConfiguration("crm_staff")).toBe(false);
   });
 
   it("allows only admin and management to create operational bookings in v1", () => {
@@ -22,5 +60,74 @@ describe("role helpers", () => {
     expect(canManageBookings("crm_staff")).toBe(false);
     expect(canManageBookings("legal")).toBe(false);
     expect(canManageBookings(null)).toBe(false);
+  });
+
+  it("limits the CRM notification inbox to collection decision roles", () => {
+    expect(canViewCrmNotifications("admin")).toBe(true);
+    expect(canViewCrmNotifications("management")).toBe(true);
+    expect(canViewCrmNotifications("crm_staff")).toBe(true);
+    expect(canViewCrmNotifications("construction_head")).toBe(false);
+    expect(canViewCrmNotifications("accounts")).toBe(false);
+    expect(canViewCrmNotifications("legal")).toBe(false);
+  });
+
+  it("allows only admin and management to view the management dashboard", () => {
+    expect(canViewManagementDashboard("admin")).toBe(true);
+    expect(canViewManagementDashboard("management")).toBe(true);
+    expect(canViewManagementDashboard("accounts")).toBe(false);
+    expect(canViewManagementDashboard("crm_staff")).toBe(false);
+    expect(canViewManagementDashboard("legal")).toBe(false);
+    expect(canViewManagementDashboard(null)).toBe(false);
+  });
+
+  it("allows collection workspace access by operational role", () => {
+    expect(canViewCollections("admin")).toBe(true);
+    expect(canViewCollections("management")).toBe(true);
+    expect(canViewCollections("accounts")).toBe(true);
+    expect(canViewCollections("crm_staff")).toBe(true);
+    expect(canViewCollections("legal")).toBe(true);
+    expect(canViewCollections(null)).toBe(false);
+
+    expect(canViewAllCollections("admin")).toBe(true);
+    expect(canViewAllCollections("management")).toBe(true);
+    expect(canViewAllCollections("crm_staff")).toBe(true);
+    expect(canViewAllCollections("accounts")).toBe(false);
+    expect(canViewAllCollections("legal")).toBe(false);
+    expect(canViewAllCollections(null)).toBe(false);
+
+    expect(canViewAssignedCollections("admin")).toBe(true);
+    expect(canViewAssignedCollections("management")).toBe(true);
+    expect(canViewAssignedCollections("crm_staff")).toBe(true);
+    expect(canViewAssignedCollections("accounts")).toBe(true);
+    expect(canViewAssignedCollections("legal")).toBe(true);
+    expect(canViewAssignedCollections(null)).toBe(false);
+
+    expect(canManageCollections("admin")).toBe(true);
+    expect(canManageCollections("management")).toBe(true);
+    expect(canManageCollections("crm_staff")).toBe(true);
+    expect(canManageCollections("accounts")).toBe(false);
+    expect(canManageCollections("legal")).toBe(false);
+    expect(canManageCollections(null)).toBe(false);
+
+    expect(canManageAllCollections("admin")).toBe(true);
+    expect(canManageAllCollections("management")).toBe(true);
+    expect(canManageAllCollections("crm_staff")).toBe(false);
+    expect(canManageAllCollections("accounts")).toBe(false);
+    expect(canManageAllCollections("legal")).toBe(false);
+    expect(canManageAllCollections(null)).toBe(false);
+
+    expect(canManageCollectionProgress("admin")).toBe(true);
+    expect(canManageCollectionProgress("management")).toBe(true);
+    expect(canManageCollectionProgress("crm_staff")).toBe(true);
+    expect(canManageCollectionProgress("accounts")).toBe(false);
+    expect(canManageCollectionProgress("legal")).toBe(false);
+    expect(canManageCollectionProgress(null)).toBe(false);
+
+    expect(canManageAssignedCollectionWork("admin")).toBe(true);
+    expect(canManageAssignedCollectionWork("management")).toBe(true);
+    expect(canManageAssignedCollectionWork("crm_staff")).toBe(true);
+    expect(canManageAssignedCollectionWork("accounts")).toBe(true);
+    expect(canManageAssignedCollectionWork("legal")).toBe(true);
+    expect(canManageAssignedCollectionWork(null)).toBe(false);
   });
 });

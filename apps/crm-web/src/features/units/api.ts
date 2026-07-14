@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../lib/supabase";
-import { canViewPii, type AppRole } from "../../lib/roles";
+import { canManageCollections, canViewConstruction, canViewPii, type AppRole } from "../../lib/roles";
+import type { CollectionConstructionTriggerRow } from "../collections/types";
+import type { ConstructionHistoryRow, ConstructionWorkspaceRow } from "../construction/types";
 import type {
   BookingRow,
   CustomerFieldEditPayload,
@@ -34,6 +36,9 @@ export type UnitDetailData = {
   bookingHistory: OperationalBookingHistoryRow[];
   paymentPlanVersionHistory: OperationalPaymentPlanVersionHistoryRow[];
   receiptHistory: OperationalReceiptHistoryRow[];
+  constructionProgress: ConstructionWorkspaceRow[];
+  constructionHistory: ConstructionHistoryRow[];
+  constructionTriggers: CollectionConstructionTriggerRow[];
 };
 
 export function useUnits() {
@@ -69,6 +74,7 @@ export function useUnitDetail(unitId: string | null, role: AppRole | null | unde
         bookingHistoryResult,
         paymentPlanVersionHistoryResult,
         receiptHistoryResult,
+        constructionVisibility,
       ] = await Promise.all([
         supabase
           .from("effective_bookings")
@@ -124,6 +130,7 @@ export function useUnitDetail(unitId: string | null, role: AppRole | null | unde
           .select("id,unit_id,workflow_status,supersedes_receipt_id,sequence_no,receipt_date,receipt_no_raw,mode_of_payment_raw,debit_amount,credit_amount,total_received_amount,receipt_note,source_kind,created_at,updated_at,cancelled_at,cancellation_note")
           .eq("unit_id", unitId!)
           .order("created_at", { ascending: false }),
+        readConstructionVisibility(unitId!, role),
       ]);
 
       for (const result of [
@@ -158,9 +165,51 @@ export function useUnitDetail(unitId: string | null, role: AppRole | null | unde
         bookingHistory: (bookingHistoryResult.data ?? []) as OperationalBookingHistoryRow[],
         paymentPlanVersionHistory: (paymentPlanVersionHistoryResult.data ?? []) as OperationalPaymentPlanVersionHistoryRow[],
         receiptHistory: (receiptHistoryResult.data ?? []) as OperationalReceiptHistoryRow[],
+        constructionProgress: constructionVisibility.progress,
+        constructionHistory: constructionVisibility.history,
+        constructionTriggers: constructionVisibility.triggers,
       } satisfies UnitDetailData;
     },
   });
+}
+
+async function readConstructionVisibility(unitId: string, role: AppRole | null | undefined) {
+  if (!canViewConstruction(role)) {
+    return { progress: [], history: [], triggers: [] };
+  }
+
+  const progressQuery = supabase
+    .from("construction_progress_workspace")
+    .select("*")
+    .eq("unit_id", unitId)
+    .order("display_order", { ascending: true });
+  const historyQuery = supabase
+    .from("construction_progress_history")
+    .select("*")
+    .eq("unit_id", unitId)
+    .order("recorded_at", { ascending: false });
+  const triggerQuery = canManageCollections(role)
+    ? supabase
+        .from("collection_construction_trigger_workspace")
+        .select("*")
+        .eq("unit_id", unitId)
+        .order("became_eligible_at", { ascending: false })
+    : Promise.resolve({ data: [], error: null });
+
+  const [progressResult, historyResult, triggerResult] = await Promise.all([
+    progressQuery,
+    historyQuery,
+    triggerQuery,
+  ]);
+  if (progressResult.error) throw progressResult.error;
+  if (historyResult.error) throw historyResult.error;
+  if (triggerResult.error) throw triggerResult.error;
+
+  return {
+    progress: (progressResult.data ?? []) as ConstructionWorkspaceRow[],
+    history: (historyResult.data ?? []) as ConstructionHistoryRow[],
+    triggers: (triggerResult.data ?? []) as CollectionConstructionTriggerRow[],
+  };
 }
 
 export function useRefreshUnits() {

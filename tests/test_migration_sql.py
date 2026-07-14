@@ -336,6 +336,426 @@ class MigrationSqlTests(unittest.TestCase):
         for fragment in forbidden_fragments:
             self.assertNotIn(fragment, normalized)
 
+    def test_collection_workspace_migration_is_safe_audited_and_timeline_ready(self):
+        sql = (
+            BASE_DIR / "migrations" / "009_collection_workspace.sql"
+        ).read_text(encoding="utf-8")
+        normalized = " ".join(sql.lower().split())
+
+        for table in [
+            "collection_cases",
+            "collection_case_versions",
+            "collection_interaction_entries",
+            "collection_follow_up_entries",
+        ]:
+            self.assertIn(f"create table if not exists public.{table}", normalized)
+            self.assertIn(f"alter table public.{table} enable row level security", normalized)
+            self.assertIn(f"grant select on table public.{table} to authenticated", normalized)
+
+        for function_name in [
+            "save_collection_case_update",
+            "create_collection_interaction",
+            "update_collection_interaction",
+            "cancel_collection_interaction",
+            "create_collection_follow_up",
+            "update_collection_follow_up",
+            "complete_collection_follow_up",
+            "cancel_collection_follow_up",
+        ]:
+            self.assertIn(
+                f"create or replace function public.{function_name}",
+                normalized,
+            )
+            self.assertIn(
+                f"grant execute on function public.{function_name}(jsonb) to authenticated",
+                normalized,
+            )
+
+        for view in [
+            "collection_worklist",
+            "collection_case_history",
+            "collection_interaction_history",
+            "collection_follow_up_history",
+            "collection_timeline_history",
+        ]:
+            self.assertIn(f"create or replace view public.{view}", normalized)
+            self.assertIn("security_invoker = true", normalized)
+            self.assertIn(f"grant select on public.{view} to authenticated", normalized)
+
+        self.assertIn("crm_private.has_app_role(array['admin', 'management', 'crm_staff'])", normalized)
+        self.assertIn(
+            "crm_private.has_app_role(array['admin', 'management', 'crm_staff', 'accounts'])",
+            normalized,
+        )
+        self.assertIn("crm_private.log_app_change", normalized)
+        self.assertIn("source_kind", normalized)
+        self.assertIn("construction_milestone", normalized)
+        self.assertIn(
+            "when coalesce(l.demand_total, 0) > 0 and coalesce(l.receipt_credit_total, 0) <= coalesce(l.demand_total, 0) then greatest(coalesce(l.demand_total, 0) - coalesce(l.receipt_credit_total, 0), 0)",
+            normalized,
+        )
+        self.assertNotIn(
+            "when coalesce(l.demand_total, 0) <> 0 or coalesce(l.receipt_credit_total, 0) <> 0",
+            normalized,
+        )
+        self.assertIn("'case_update'::text as event_kind", normalized)
+        self.assertIn("'conversation'::text as event_kind", normalized)
+        self.assertIn("'follow_up'::text as event_kind", normalized)
+        self.assertIn("event_at", normalized)
+        self.assertIn("updated_at", normalized)
+        self.assertNotIn("service_role", normalized)
+
+    def test_collection_workspace_migration_does_not_mutate_import_tables(self):
+        sql = (
+            BASE_DIR / "migrations" / "009_collection_workspace.sql"
+        ).read_text(encoding="utf-8")
+        normalized = " ".join(sql.lower().split())
+
+        forbidden_fragments = [
+            "insert into public.units",
+            "update public.units",
+            "delete from public.units",
+            "insert into public.customers",
+            "update public.customers",
+            "delete from public.customers",
+            "insert into public.bookings",
+            "update public.bookings",
+            "delete from public.bookings",
+            "insert into public.payment_plan_milestones",
+            "update public.payment_plan_milestones",
+            "delete from public.payment_plan_milestones",
+            "insert into public.receipt_lines",
+            "update public.receipt_lines",
+            "delete from public.receipt_lines",
+            "insert into public.demand_lines",
+            "update public.demand_lines",
+            "delete from public.demand_lines",
+        ]
+
+        for fragment in forbidden_fragments:
+            self.assertNotIn(fragment, normalized)
+
+    def test_collection_customer_name_migration_exposes_role_gated_name_only(self):
+        sql_path = BASE_DIR / "migrations" / "010_collection_customer_names.sql"
+        self.assertTrue(sql_path.exists())
+
+        sql = sql_path.read_text(encoding="utf-8")
+        normalized = " ".join(sql.lower().split())
+
+        self.assertIn(
+            "create or replace function crm_private.collection_customer_display_name(target_unit_id text)",
+            normalized,
+        )
+        self.assertIn("security definer", normalized)
+        self.assertIn(
+            "crm_private.has_app_role(array['admin', 'management', 'crm_staff', 'accounts'])",
+            normalized,
+        )
+        self.assertIn("coalesce(e.name_raw, c.name_raw)", normalized)
+        self.assertIn("create or replace view public.collection_worklist", normalized)
+        self.assertIn("cr.name_masked as customer_name_masked", normalized)
+        self.assertIn(
+            "coalesce(crm_private.collection_customer_display_name(l.unit_id), cr.name_masked) as customer_display_name",
+            normalized,
+        )
+        self.assertNotIn('drop policy if exists "customers_select_privileged"', normalized)
+        self.assertNotIn("service_role", normalized)
+
+    def test_collection_assignment_access_migration_scopes_visibility(self):
+        sql_path = BASE_DIR / "migrations" / "011_collection_assignment_access.sql"
+        self.assertTrue(sql_path.exists())
+
+        sql = sql_path.read_text(encoding="utf-8")
+        normalized = " ".join(sql.lower().split())
+
+        self.assertIn("create or replace view public.collection_assignable_users", normalized)
+        self.assertIn("role in ('admin', 'management', 'crm_staff', 'accounts', 'legal')", normalized)
+        self.assertIn("create or replace function crm_private.can_access_collection_case", normalized)
+        self.assertIn("owner_user_id = (select auth.uid())", normalized)
+        self.assertIn("assigned_to = (select auth.uid())", normalized)
+        self.assertIn("crm_private.has_app_role(array['admin', 'management'])", normalized)
+        self.assertIn("crm_private.has_app_role(array['crm_staff'])", normalized)
+        self.assertIn("mobile_raw", normalized)
+        self.assertIn("email_raw", normalized)
+        self.assertNotIn("pan_raw", normalized)
+        self.assertNotIn("uid_raw", normalized)
+        self.assertNotIn("address_raw", normalized)
+        self.assertNotIn("service_role", normalized)
+
+    def test_collection_assigned_work_permissions_migration_scopes_rpc_writes(self):
+        sql_path = BASE_DIR / "migrations" / "012_collection_assigned_work_permissions.sql"
+        self.assertTrue(sql_path.exists())
+
+        sql = sql_path.read_text(encoding="utf-8")
+        normalized = " ".join(sql.lower().split())
+
+        self.assertIn("create or replace function crm_private.can_update_collection_progress", normalized)
+        self.assertIn("create or replace function crm_private.can_create_collection_timeline_entry", normalized)
+        self.assertIn("create or replace function crm_private.can_manage_collection_follow_up", normalized)
+        self.assertIn("crm_private.has_app_role(array['admin', 'management', 'crm_staff'])", normalized)
+        self.assertIn("crm_private.has_app_role(array['accounts', 'legal'])", normalized)
+        self.assertIn("assigned_to = (select auth.uid())", normalized)
+        self.assertIn("created_by <> acting_user", normalized)
+        self.assertIn("only assigned collection users can create collection conversations", normalized)
+        self.assertNotIn("service_role", normalized)
+
+    def test_collection_fk_indexes_migration_covers_collection_foreign_keys(self):
+        sql_path = BASE_DIR / "migrations" / "013_collection_fk_indexes.sql"
+        self.assertTrue(sql_path.exists())
+
+        sql = sql_path.read_text(encoding="utf-8")
+        normalized = " ".join(sql.lower().split())
+
+        for index_name in [
+            "idx_collection_cases_created_by",
+            "idx_collection_cases_updated_by",
+            "idx_collection_case_versions_created_by",
+            "idx_collection_case_versions_updated_by",
+            "idx_collection_case_versions_supersedes",
+            "idx_collection_interactions_created_by",
+            "idx_collection_interactions_updated_by",
+            "idx_collection_interactions_cancelled_by",
+            "idx_collection_interactions_supersedes",
+            "idx_collection_followups_created_by",
+            "idx_collection_followups_updated_by",
+            "idx_collection_followups_completed_by",
+            "idx_collection_followups_cancelled_by",
+            "idx_collection_followups_supersedes",
+        ]:
+            self.assertIn(f"create index if not exists {index_name}", normalized)
+
+        self.assertNotIn("service_role", normalized)
+
+    def test_management_dashboard_views_are_management_scoped(self):
+        sql_path = BASE_DIR / "migrations" / "014_management_dashboard_views.sql"
+        self.assertTrue(sql_path.exists())
+
+        sql = sql_path.read_text(encoding="utf-8")
+        normalized = " ".join(sql.lower().split())
+
+        for view in [
+            "management_collection_summary",
+            "management_tower_collection_summary",
+            "management_staff_collection_summary",
+            "management_hot_collection_rows",
+        ]:
+            self.assertIn(f"create or replace view public.{view}", normalized)
+            self.assertIn("security_invoker = true", normalized)
+            self.assertIn(f"grant select on public.{view} to authenticated", normalized)
+
+        self.assertIn("crm_private.has_app_role(array['admin', 'management'])", normalized)
+        self.assertIn("from public.collection_worklist", normalized)
+        self.assertIn("from public.ledger_receipt_rows", normalized)
+        self.assertIn("pending_amount_total", normalized)
+        self.assertIn("receipts_this_month", normalized)
+        self.assertNotIn("service_role", normalized)
+
+    def test_management_dashboard_summary_followup_keeps_role_gate_on_aggregate(self):
+        sql_path = BASE_DIR / "migrations" / "015_management_dashboard_summary_role_gate.sql"
+        self.assertTrue(sql_path.exists())
+
+        sql = sql_path.read_text(encoding="utf-8")
+        normalized = " ".join(sql.lower().split())
+
+        self.assertIn("create or replace view public.management_collection_summary", normalized)
+        self.assertIn("security_invoker = true", normalized)
+        self.assertIn("management_gate as", normalized)
+        self.assertIn("join management_gate on true", normalized)
+        self.assertIn("cross join management_gate", normalized)
+        self.assertIn("crm_private.has_app_role(array['admin', 'management'])", normalized)
+        self.assertIn("from public.collection_worklist", normalized)
+        self.assertIn("from public.ledger_receipt_rows", normalized)
+        self.assertIn("grant select on public.management_collection_summary to authenticated", normalized)
+        self.assertNotIn("service_role", normalized)
+
+    def test_collection_detail_contact_and_office_remarks_are_in_worklist(self):
+        sql_path = BASE_DIR / "migrations" / "016_collection_detail_contact_remarks.sql"
+        self.assertTrue(sql_path.exists())
+
+        sql = sql_path.read_text(encoding="utf-8")
+        normalized = " ".join(sql.lower().split())
+
+        self.assertIn("create or replace view public.collection_worklist", normalized)
+        self.assertIn("security_invoker = true", normalized)
+        self.assertIn("customer_mobile_raw", normalized)
+        self.assertIn("customer_email_raw", normalized)
+        self.assertIn("left join lateral", normalized)
+        self.assertIn("from public.office_remarks", normalized)
+        self.assertIn("office_remark_count", normalized)
+        self.assertIn("office_remarks", normalized)
+        self.assertIn("remark_text", normalized)
+        self.assertIn("grant select on public.collection_worklist to authenticated", normalized)
+        self.assertNotIn("insert into public.office_remarks", normalized)
+        self.assertNotIn("update public.office_remarks", normalized)
+        self.assertNotIn("delete from public.office_remarks", normalized)
+        self.assertNotIn("service_role", normalized)
+
+    def test_construction_progress_workspace_is_versioned_and_role_scoped(self):
+        sql_path = BASE_DIR / "migrations" / "017_construction_progress_workspace.sql"
+        self.assertTrue(sql_path.exists())
+
+        sql = sql_path.read_text(encoding="utf-8")
+        normalized = " ".join(sql.lower().split())
+
+        self.assertIn("construction_head", normalized)
+        for table in [
+            "construction_milestones",
+            "construction_milestone_versions",
+            "construction_progress_batches",
+            "construction_progress_batch_units",
+            "construction_unit_progress",
+            "construction_unit_progress_versions",
+            "construction_payment_plan_links",
+            "construction_payment_plan_link_versions",
+        ]:
+            self.assertIn(f"create table if not exists public.{table}", normalized)
+            self.assertIn(f"alter table public.{table} enable row level security", normalized)
+
+        self.assertIn("idx_construction_milestone_versions_one_active", normalized)
+        self.assertIn("idx_construction_progress_versions_one_active", normalized)
+        self.assertIn("idx_construction_payment_link_versions_one_active", normalized)
+        self.assertIn("create or replace function public.record_construction_progress", normalized)
+        self.assertIn("create or replace function public.save_construction_milestone", normalized)
+        self.assertIn("create or replace function public.review_construction_payment_link", normalized)
+        self.assertIn("crm_private.has_app_role(array['construction_head', 'admin', 'management'])", normalized)
+        self.assertIn("crm_private.has_app_role(array['admin', 'management'])", normalized)
+
+        for view in [
+            "construction_progress_workspace",
+            "construction_progress_history",
+            "construction_progress_summary",
+            "construction_collection_trigger_candidates",
+            "construction_payment_plan_mapping_review",
+            "construction_milestone_catalog",
+        ]:
+            self.assertIn(f"create or replace view public.{view}", normalized)
+            self.assertIn("security_invoker = true", normalized)
+            self.assertIn(f"grant select on public.{view} to authenticated", normalized)
+
+        self.assertIn("revoke all on function public.record_construction_progress(jsonb)", normalized)
+        self.assertIn("grant execute on function public.record_construction_progress(jsonb) to authenticated", normalized)
+        self.assertIn("audit_construction_unit_progress_versions", normalized)
+        self.assertNotIn("service_role", normalized)
+
+        for fragment in [
+            "update public.units",
+            "delete from public.units",
+            "update public.payment_plan_milestones",
+            "delete from public.payment_plan_milestones",
+            "update public.demand_lines",
+            "delete from public.demand_lines",
+            "update public.receipt_lines",
+            "delete from public.receipt_lines",
+            "update public.operational_payment_plan_lines",
+            "delete from public.operational_payment_plan_lines",
+        ]:
+            self.assertNotIn(fragment, normalized)
+
+    def test_construction_milestone_catalog_keeps_inactive_versions_manageable(self):
+        sql_path = BASE_DIR / "migrations" / "018_construction_milestone_catalog.sql"
+        self.assertTrue(sql_path.exists())
+
+        sql = sql_path.read_text(encoding="utf-8")
+        normalized = " ".join(sql.lower().split())
+
+        self.assertIn("create or replace view public.construction_milestone_catalog", normalized)
+        self.assertIn("security_invoker = true", normalized)
+        self.assertIn("mv.is_active", normalized)
+        self.assertIn("mv.description as milestone_description", normalized)
+        self.assertIn("mv.version_status = 'active'", normalized)
+        self.assertIn("crm_private.has_app_role(array['admin', 'management'])", normalized)
+        self.assertIn("grant select on public.construction_milestone_catalog to authenticated", normalized)
+        self.assertNotIn("service_role", normalized)
+
+    def test_collection_construction_triggers_are_versioned_and_do_not_create_financial_records(self):
+        sql_path = BASE_DIR / "migrations" / "019_collection_construction_triggers.sql"
+        self.assertTrue(sql_path.exists())
+
+        sql = sql_path.read_text(encoding="utf-8")
+        normalized = " ".join(sql.lower().split())
+
+        for table in [
+            "collection_construction_trigger_dispositions",
+            "collection_construction_trigger_disposition_versions",
+        ]:
+            self.assertIn(f"create table public.{table}", normalized)
+            self.assertIn(f"alter table public.{table} enable row level security", normalized)
+            self.assertIn(f"grant select on table public.{table} to authenticated", normalized)
+
+        self.assertIn("create unique index collection_construction_trigger_disposition_active_idx", normalized)
+        self.assertIn("create or replace function public.save_collection_construction_trigger_disposition", normalized)
+        self.assertIn("crm_private.has_app_role(array['admin', 'management', 'crm_staff'])", normalized)
+        self.assertIn("only admin or management can reset a trigger to pending", normalized)
+        self.assertIn("create or replace view public.collection_construction_trigger_workspace", normalized)
+        self.assertIn("create or replace view public.collection_construction_trigger_history", normalized)
+        self.assertIn("security_invoker = true", normalized)
+        self.assertIn("grant execute on function public.save_collection_construction_trigger_disposition(jsonb) to authenticated", normalized)
+        self.assertNotIn("service_role", normalized)
+
+        for fragment in [
+            "insert into public.collection_cases",
+            "insert into public.demand_lines",
+            "insert into public.receipt_lines",
+            "update public.payment_plan_milestones",
+            "delete from public.payment_plan_milestones",
+            "update public.operational_payment_plan_lines",
+            "delete from public.operational_payment_plan_lines",
+        ]:
+            self.assertNotIn(fragment, normalized)
+
+    def test_superstructure_trigger_activation_is_controlled_and_preserves_raw_imports(self):
+        sql_path = BASE_DIR / "migrations" / "020_activate_superstructure_collection_triggers.sql"
+        self.assertTrue(sql_path.exists())
+
+        sql = sql_path.read_text(encoding="utf-8")
+        normalized = " ".join(sql.lower().split())
+
+        self.assertIn("create or replace view public.construction_collection_trigger_candidates", normalized)
+        self.assertIn("create or replace view public.collection_construction_trigger_workspace", normalized)
+        self.assertIn("pp.raw_values as payment_plan_raw_values", normalized)
+        self.assertIn("public.save_construction_milestone", normalized)
+        self.assertIn("public.review_construction_payment_link", normalized)
+        self.assertIn("super[[:space:]]*structure|superstructure", normalized)
+        self.assertIn("completion|completon", normalized)
+        self.assertIn("'match_method', 'normalized_rule'", normalized)
+        self.assertIn("'confidence', 'exact'", normalized)
+        self.assertNotIn("update public.payment_plan_milestones", normalized)
+        self.assertNotIn("delete from public.payment_plan_milestones", normalized)
+        self.assertNotIn("insert into public.collection_cases", normalized)
+        self.assertNotIn("insert into public.demand_lines", normalized)
+        self.assertNotIn("insert into public.receipt_lines", normalized)
+
+    def test_collection_trigger_foreign_keys_have_supporting_indexes(self):
+        sql_path = BASE_DIR / "migrations" / "021_collection_trigger_fk_indexes.sql"
+        self.assertTrue(sql_path.exists())
+
+        sql = " ".join(sql_path.read_text(encoding="utf-8").lower().split())
+        self.assertIn("collection_construction_trigger_dispositions_progress_version_idx", sql)
+        self.assertIn("on public.collection_construction_trigger_dispositions (construction_progress_version_id)", sql)
+        self.assertIn("collection_construction_trigger_dispositions_created_by_idx", sql)
+        self.assertIn("on public.collection_construction_trigger_dispositions (created_by)", sql)
+        self.assertIn("collection_construction_trigger_disposition_supersedes_idx", sql)
+        self.assertIn("on public.collection_construction_trigger_disposition_versions (supersedes_version_id)", sql)
+
+
+    def test_crm_notification_inbox_is_durable_role_scoped_and_non_financial(self):
+        sql = (BASE_DIR / "migrations" / "022_crm_construction_notification_inbox.sql").read_text(
+            encoding="utf-8"
+        )
+        normalized = " ".join(sql.lower().split())
+        self.assertIn("create or replace view public.crm_notification_inbox", normalized)
+        self.assertIn("with (security_invoker = true)", normalized)
+        self.assertIn("array['admin', 'management', 'crm_staff']", normalized)
+        self.assertIn("payment_plan_raw_values_snapshot", normalized)
+        self.assertIn("sync_crm_notifications_from_construction_progress", normalized)
+        self.assertIn("sync_crm_notifications_from_payment_link", normalized)
+        self.assertIn("'withdrawn'", normalized)
+        self.assertIn("grant select on table public.crm_notification_inbox to authenticated", normalized)
+        self.assertNotIn("insert into public.collection_cases", normalized)
+        self.assertNotIn("insert into public.demand_lines", normalized)
+        self.assertNotIn("insert into public.receipt_lines", normalized)
+        self.assertNotIn("update public.payment_plan_milestones", normalized)
+
 
 if __name__ == "__main__":
     unittest.main()

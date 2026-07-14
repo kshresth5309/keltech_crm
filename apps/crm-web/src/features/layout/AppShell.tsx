@@ -2,8 +2,10 @@ import { NavLink, Outlet } from "react-router-dom";
 import {
   AlertTriangle,
   BarChart3,
+  BellRing,
   Building2,
   ClipboardList,
+  HardHat,
   Database,
   FileText,
   FolderOpen,
@@ -14,13 +16,16 @@ import {
 } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
 import { useAppProfile } from "../auth/profile";
-import { roleLabel } from "../../lib/roles";
+import { canViewCollections, canViewConstruction, canViewCrmNotifications, canViewManagementDashboard, roleLabel } from "../../lib/roles";
 
 const navItems = [
+  { label: "Dashboard", path: "/dashboard", icon: BarChart3, requiresManagementDashboard: true },
   { label: "Units", path: "/units", icon: Building2 },
   { label: "Ledger", path: "/ledger", icon: FileText },
   { label: "Issues", path: "/units?focus=issues", icon: AlertTriangle },
-  { label: "Collections", path: "/units?focus=collections", icon: Database },
+  { label: "Collections", path: "/collections", icon: Database, requiresCollections: true },
+  { label: "Notifications", path: "/notifications", icon: BellRing, requiresNotifications: true },
+  { label: "Construction", path: "/construction", icon: HardHat, requiresConstruction: true },
   { label: "Legal", path: "/units?focus=legal", icon: Gavel },
   { label: "Tasks", path: "/units?focus=tasks", icon: ClipboardList },
   { label: "Documents", path: "/units?focus=documents", icon: FolderOpen },
@@ -38,7 +43,9 @@ export function AppShell() {
     return <div className="auth-state">Loading profile</div>;
   }
 
-  if (!profile.data?.is_active) {
+  const activeProfile = profile.data;
+
+  if (!activeProfile?.is_active) {
     return (
       <main className="inactive-screen">
         <section className="inactive-panel">
@@ -70,25 +77,30 @@ export function AppShell() {
           </div>
         </div>
         <nav className="sidebar-nav">
-          {navItems.map((item) => (
-            <NavLink key={item.label} to={item.path} className="sidebar-link">
-              <item.icon size={18} />
-              <span>{item.label}</span>
-            </NavLink>
-          ))}
+          {navItems
+            .filter((item) => !item.requiresCollections || canViewCollections(activeProfile.role))
+            .filter((item) => !item.requiresManagementDashboard || canViewManagementDashboard(activeProfile.role))
+            .filter((item) => !item.requiresConstruction || canViewConstruction(activeProfile.role))
+            .filter((item) => !item.requiresNotifications || canViewCrmNotifications(activeProfile.role))
+            .map((item) => (
+              <NavLink key={item.label} to={item.path} className="sidebar-link">
+                <item.icon size={18} />
+                <span>{item.label}</span>
+              </NavLink>
+            ))}
         </nav>
         <div className="sidebar-footer">
           <div>
             <span className="footer-label">Signed in</span>
-            <strong>{profile.data.display_name || session?.user.email}</strong>
-            <span>{roleLabel(profile.data.role)}</span>
+            <strong>{activeProfile.display_name || session?.user.email}</strong>
+            <span>{roleLabel(activeProfile.role)}</span>
           </div>
           <button type="button" className="icon-button dark" title="Sign out" onClick={signOut}>
             <LogOut size={17} />
           </button>
         </div>
       </aside>
-      <Outlet context={{ profile: profile.data }} />
+      <Outlet context={{ profile: activeProfile }} />
     </div>
   );
 }

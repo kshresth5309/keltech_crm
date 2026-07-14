@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useOutletContext, useSearchParams } from "react-router-dom";
 import { ChevronLeft, ChevronRight, Filter, Menu, Search } from "lucide-react";
 import type { AppProfile } from "../auth/profile";
 import { formatCurrency } from "../../lib/format";
@@ -18,6 +18,9 @@ const pageSizeOptions: PageSize[] = [15, 25, 50, 100, "all"];
 
 export function UnitsPage() {
   const { profile } = useOutletContext<ShellContext>();
+  const [searchParams] = useSearchParams();
+  const requestedUnitId = searchParams.get("unit");
+  const appliedRequestedUnitId = useRef<string | null>(null);
   const units = useUnits();
   const [filters, setFilters] = useState<UnitFilters>({
     search: "",
@@ -49,6 +52,17 @@ export function UnitsPage() {
     const nextSelectedUnitId = visibleSelectedUnit?.unit_id ?? null;
     setSelectedUnitId((current) => (current === nextSelectedUnitId ? current : nextSelectedUnitId));
   }, [visibleSelectedUnit?.unit_id]);
+
+  useEffect(() => {
+    if (!requestedUnitId || appliedRequestedUnitId.current === requestedUnitId) return;
+    const requestedUnitExists = units.data?.some((unit) => unit.unit_id === requestedUnitId);
+    if (!requestedUnitExists) return;
+
+    appliedRequestedUnitId.current = requestedUnitId;
+    setFilters((current) => ({ ...current, search: requestedUnitId }));
+    setSelectedUnitId(requestedUnitId);
+    setPage(1);
+  }, [requestedUnitId, units.data]);
 
   const stats = useMemo(() => buildStats(units.data ?? []), [units.data]);
   const towers = uniqueSorted((units.data ?? []).map((unit) => unit.tower));

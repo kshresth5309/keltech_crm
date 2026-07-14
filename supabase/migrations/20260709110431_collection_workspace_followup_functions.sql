@@ -1,0 +1,3 @@
+-- Historical migration marker.
+-- The SQL applied by this remote migration is consolidated in
+-- 20260709110151_collection_workspace_core_tables.sql for reproducible local resets.
