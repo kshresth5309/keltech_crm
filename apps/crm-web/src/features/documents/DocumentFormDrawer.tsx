@@ -4,6 +4,7 @@ import type { UnitRow } from "../units/types";
 import { saveDocument, useRefreshDocuments } from "./api";
 import { documentCategoryLabels, isGoogleDocumentUrl, validateDocumentDraft } from "./documentModel";
 import { documentCategories, type DocumentCategory, type DocumentDraft } from "./types";
+import { UnitSearchField } from "./UnitSearchField";
 
 type Props = {
   open: boolean;
@@ -31,6 +32,10 @@ export function DocumentFormDrawer({ open, initialDraft, units, lockUnit = false
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const errors = validateDocumentDraft(draft);
+    const matchedUnit = units.find((unit) => unit.unit_id.toLowerCase() === draft.unitId.trim().toLowerCase());
+    if (draft.unitId.trim() && !matchedUnit) {
+      errors.push("Choose a unit from the available CRM units.");
+    }
     if (errors.length) {
       setError(errors.join(" "));
       return;
@@ -38,7 +43,7 @@ export function DocumentFormDrawer({ open, initialDraft, units, lockUnit = false
     setSaving(true);
     setError(null);
     try {
-      await saveDocument(draft);
+      await saveDocument({ ...draft, unitId: matchedUnit?.unit_id ?? draft.unitId });
       await refresh();
       onClose();
     } catch (caught) {
@@ -56,12 +61,14 @@ export function DocumentFormDrawer({ open, initialDraft, units, lockUnit = false
           <button type="button" className="icon-button" aria-label="Close" onClick={onClose}><X size={18} /></button>
         </div>
         <form className="drawer-form" onSubmit={submit}>
-          <label><span>Unit</span>
-            <select disabled={lockUnit || Boolean(draft.documentId)} value={draft.unitId} onChange={(event) => setDraft((current) => ({ ...current, unitId: event.target.value }))}>
-              <option value="">Choose unit</option>
-              {units.map((unit) => <option key={unit.unit_id} value={unit.unit_id}>{unit.unit_id} · {unit.tower}</option>)}
-            </select>
-          </label>
+          <UnitSearchField
+            label="Unit"
+            value={draft.unitId}
+            units={units}
+            disabled={lockUnit || Boolean(draft.documentId)}
+            placeholder="Type unit ID, then choose a match"
+            onChange={(unitId) => setDraft((current) => ({ ...current, unitId }))}
+          />
           <label><span>Title</span><input maxLength={160} value={draft.title} onChange={(event) => setDraft((current) => ({ ...current, title: event.target.value }))} placeholder="Registry copy" /></label>
           <label><span>Category</span>
             <select value={draft.category} onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value as DocumentCategory }))}>

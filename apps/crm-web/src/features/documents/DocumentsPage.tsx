@@ -13,9 +13,10 @@ import {
   useDocumentWorkspace,
   useRefreshDocuments,
 } from "./api";
-import { createDocumentDraft, createEmptyDocumentDraft, documentCategoryLabels, documentStatusLabels } from "./documentModel";
+import { createDocumentDraft, createEmptyDocumentDraft, documentCategoryLabels, documentStatusLabels, matchesUnitSearch } from "./documentModel";
 import { DocumentFormDrawer } from "./DocumentFormDrawer";
 import { documentCategories, type DocumentCategory, type DocumentDraft, type UnitDocumentRow } from "./types";
+import { UnitSearchField } from "./UnitSearchField";
 
 type ShellContext = { profile: AppProfile };
 
@@ -45,7 +46,7 @@ export function DocumentsPage() {
     const needle = search.trim().toLowerCase();
     if (needle && !`${row.unit_id} ${row.title}`.toLowerCase().includes(needle)) return false;
     if (tower && row.tower !== tower) return false;
-    if (unitId && row.unit_id !== unitId) return false;
+    if (unitId && !matchesUnitSearch(row.unit_id, unitId)) return false;
     if (category && row.category !== category) return false;
     if (status === "current" && row.document_status === "archived") return false;
     if (status !== "current" && status !== "all" && row.document_status !== status) return false;
@@ -90,7 +91,7 @@ export function DocumentsPage() {
         <section className="document-toolbar card-panel">
           <div className="global-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search unit or document title" /></div>
           <label className="filter-field"><span>Tower</span><select value={tower} onChange={(event) => { setTower(event.target.value); setUnitId(""); }}><option value="">All towers</option>{towers.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
-          <label className="filter-field"><span>Unit</span><select value={unitId} onChange={(event) => setUnitId(event.target.value)}><option value="">All units</option>{unitOptions.map((unit) => <option key={unit.unit_id} value={unit.unit_id}>{unit.unit_id}</option>)}</select></label>
+          <UnitSearchField className="filter-field" label="Unit" value={unitId} units={unitOptions} placeholder="Search unit ID" onChange={setUnitId} />
           <label className="filter-field"><span>Category</span><select value={category} onChange={(event) => setCategory(event.target.value as "" | DocumentCategory)}><option value="">All categories</option>{documentCategories.map((value) => <option key={value} value={value}>{documentCategoryLabels[value]}</option>)}</select></label>
           <label className="filter-field"><span>Status</span><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="current">Current</option><option value="active">Active</option><option value="needs_update">Needs update</option><option value="archived">Archived</option><option value="all">All</option></select></label>
         </section>

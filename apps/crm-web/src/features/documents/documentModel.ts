@@ -62,3 +62,7 @@ export function isGoogleDocumentUrl(value: string) {
     return false;
   }
 }
+
+export function matchesUnitSearch(unitId: string, query: string) {
+  return unitId.toLowerCase().includes(query.trim().toLowerCase());
+}

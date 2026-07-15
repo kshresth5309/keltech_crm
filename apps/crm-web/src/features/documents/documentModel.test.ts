@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createEmptyDocumentDraft, validateDocumentDraft } from "./documentModel";
+import { createEmptyDocumentDraft, matchesUnitSearch, validateDocumentDraft } from "./documentModel";
 
 describe("document model", () => {
   it("creates a lean active document draft", () => {
@@ -37,5 +37,11 @@ describe("document model", () => {
       "Enter a document title.",
       "Enter a valid Google Drive or Google Docs HTTPS link.",
     ]);
+  });
+
+  it("matches partial unit searches without case sensitivity", () => {
+    expect(matchesUnitSearch("K1-1402", "140")).toBe(true);
+    expect(matchesUnitSearch("K1-1402", "k1-")).toBe(true);
+    expect(matchesUnitSearch("K1-1402", "K2")).toBe(false);
   });
 });
