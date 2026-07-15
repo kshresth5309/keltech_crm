@@ -17,6 +17,9 @@ import {
   canViewCrmNotifications,
   canViewDocuments,
   canViewPii,
+  canViewDocumentGenerator,
+  canEditDemandDocuments,
+  canReviewDemandDocuments,
   roleLabel,
 } from "./roles";
 
@@ -81,6 +84,19 @@ describe("role helpers", () => {
     expect(canApproveDocumentDeletion("accounts")).toBe(false);
     expect(canApproveDocumentDeletion("legal")).toBe(false);
     expect(canApproveDocumentDeletion("construction_head")).toBe(false);
+  });
+
+  it("scopes document generator workflow actions", () => {
+    for (const role of ["admin", "management", "crm_staff", "accounts"] as const) {
+      expect(canViewDocumentGenerator(role)).toBe(true);
+    }
+    expect(canViewDocumentGenerator("legal")).toBe(false);
+    expect(canViewDocumentGenerator("construction_head")).toBe(false);
+    expect(canEditDemandDocuments("crm_staff")).toBe(true);
+    expect(canEditDemandDocuments("accounts")).toBe(false);
+    expect(canReviewDemandDocuments("admin")).toBe(true);
+    expect(canReviewDemandDocuments("management")).toBe(true);
+    expect(canReviewDemandDocuments("crm_staff")).toBe(false);
   });
 
   it("shows the CRM notification inbox to collection decision and assigned-work roles", () => {

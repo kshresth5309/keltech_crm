@@ -129,6 +129,15 @@ export function NotificationsPage() {
                       ) : null}
 
                       <div className="notification-actions">
+                        {actionable && row.notification_status !== "dismissed" ? (
+                          <Link className="primary-button compact" to={`/document-generator/demand?${new URLSearchParams({
+                            trigger_key: row.notification_id,
+                            unit_id: row.unit_id,
+                            payment_plan_source_kind: row.payment_plan_source_kind,
+                            payment_plan_row_id: row.payment_plan_row_id,
+                            construction_progress_version_id: row.construction_progress_version_id,
+                          }).toString()}`}>Generate Demand</Link>
+                        ) : null}
                         {actionable && row.notification_status !== "acknowledged" ? (
                           <button type="button" className="secondary-button compact" disabled={busyId === row.notification_id} onClick={() => void update(row.notification_id, "acknowledged")}><Check size={14} /> Acknowledge</button>
                         ) : null}

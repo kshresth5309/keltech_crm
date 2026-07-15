@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Building2, Check, RotateCcw, X } from "lucide-react";
+import { Link } from "react-router-dom";
 import type { AppRole } from "../../lib/roles";
 import { canManageAllCollections } from "../../lib/roles";
 import { compactText, formatCurrency } from "../../lib/format";
@@ -84,6 +85,20 @@ export function CollectionConstructionTriggers({ unitId, role }: { unitId: strin
               onChange={(event) => setNotes((current) => ({ ...current, [trigger.trigger_key]: event.target.value }))}
             />
             <div className="collection-inline-actions">
+              {trigger.disposition_status !== "dismissed" ? (
+                <Link
+                  className="primary-button compact"
+                  to={`/document-generator/demand?${new URLSearchParams({
+                    trigger_key: trigger.trigger_key,
+                    unit_id: trigger.unit_id,
+                    payment_plan_source_kind: trigger.payment_plan_source_kind,
+                    payment_plan_row_id: trigger.payment_plan_row_id,
+                    construction_progress_version_id: trigger.construction_progress_version_id,
+                  }).toString()}`}
+                >
+                  Generate Demand
+                </Link>
+              ) : null}
               <button type="button" className="secondary-button compact" disabled={busyKey === trigger.trigger_key} onClick={() => void save(trigger.trigger_key, "acknowledged")}>
                 <Check size={14} /> Acknowledge
               </button>

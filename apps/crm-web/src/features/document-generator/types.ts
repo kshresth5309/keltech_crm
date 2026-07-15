@@ -1,0 +1,95 @@
+export type DocumentLifecycleState =
+  | "draft"
+  | "pending_approval"
+  | "approved"
+  | "rejected"
+  | "issued"
+  | "superseded"
+  | "voided"
+  | "withdrawn";
+
+export type DocumentValidationState = "incomplete" | "warnings" | "valid" | "blocked_template";
+
+export type DemandAction =
+  | "generate_demand"
+  | "continue_draft"
+  | "awaiting_approval"
+  | "issue"
+  | "view_issued"
+  | "generate_reminder"
+  | "review_payment"
+  | "cancellation_review";
+
+export type DocumentGeneratorCandidate = {
+  trigger_key: string;
+  unit_id: string;
+  tower: string;
+  floor_raw: string | null;
+  milestone_id: string;
+  milestone_label: string;
+  payment_plan_source_kind: "imported_excel" | "operational_booking";
+  payment_plan_row_id: string;
+  payment_plan_milestone_raw: string | null;
+  due_percent: number | null;
+  due_amount: number | null;
+  construction_progress_version_id: string;
+  construction_completed_at: string;
+  became_eligible_at: string;
+  disposition_status: "pending" | "acknowledged" | "dismissed" | "withdrawn";
+  demand_case_id: string | null;
+  demand_status: string | null;
+  generated_document_id: string | null;
+  document_state: DocumentLifecycleState | null;
+  next_action: DemandAction;
+  action_due_at?: string | null;
+  current_balance?: number | null;
+};
+export type DocumentGeneratorContext = DocumentGeneratorCandidate & {
+  customer_name_masked: string | null;
+  customer_city: string | null;
+  development_template_version_id: string;
+  development_only: boolean;
+  preview_notice: string;
+};
+
+export type GeneratedDocumentWorkspaceRow = {
+  document_id: string;
+  unit_id: string;
+  document_type: string;
+  demand_case_id: string | null;
+  source_trigger_key: string | null;
+  version_id: string;
+  version_no: number;
+  lifecycle_state: DocumentLifecycleState;
+  validation_state: DocumentValidationState;
+  validation_messages: string[];
+  template_version_id: string;
+  template_name: string;
+  template_version_no: number;
+  is_development_placeholder: boolean;
+  source_snapshot: Record<string, unknown>;
+  final_values: Record<string, unknown>;
+  override_map: Record<string, unknown>;
+  calculation_snapshot: Record<string, unknown>;
+  document_number: string | null;
+  drive_url: string | null;
+  approved_by: string | null;
+  approved_at: string | null;
+  issued_by: string | null;
+  issued_at: string | null;
+  delivery_method: string | null;
+  delivery_recipient: string | null;
+  dispatch_reference: string | null;
+  demand_status: string | null;
+  current_balance: number | null;
+  next_action_at: string | null;
+  created_by: string;
+  created_at: string;
+};
+
+export type DevelopmentDemandDraft = {
+  customerDisplayName: string;
+  paymentMilestone: string;
+  manualNote: string;
+  overrideReason: string;
+};

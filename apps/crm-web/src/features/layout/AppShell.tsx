@@ -8,6 +8,7 @@ import {
   HardHat,
   Database,
   FileText,
+  Files,
   FolderOpen,
   Gavel,
   LogOut,
@@ -16,7 +17,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
 import { useAppProfile } from "../auth/profile";
-import { canViewCollections, canViewConstruction, canViewCrmNotifications, canViewDocuments, canViewManagementDashboard, roleLabel } from "../../lib/roles";
+import { canViewCollections, canViewConstruction, canViewCrmNotifications, canViewDocumentGenerator, canViewDocuments, canViewManagementDashboard, roleLabel } from "../../lib/roles";
 
 const navItems = [
   { label: "Dashboard", path: "/dashboard", icon: BarChart3, requiresManagementDashboard: true },
@@ -29,6 +30,7 @@ const navItems = [
   { label: "Legal", path: "/units?focus=legal", icon: Gavel },
   { label: "Tasks", path: "/units?focus=tasks", icon: ClipboardList },
   { label: "Documents", path: "/documents", icon: FolderOpen, requiresDocuments: true },
+  { label: "Document Generator", path: "/document-generator", icon: Files, requiresDocumentGenerator: true },
   { label: "Reports", path: "/units?focus=reports", icon: BarChart3 },
   { label: "Master Data", path: "/units?focus=master", icon: FileText },
   { label: "Users & Roles", path: "/units?focus=users", icon: Users },
@@ -83,6 +85,7 @@ export function AppShell() {
             .filter((item) => !item.requiresConstruction || canViewConstruction(activeProfile.role))
             .filter((item) => !item.requiresNotifications || canViewCrmNotifications(activeProfile.role))
             .filter((item) => !item.requiresDocuments || canViewDocuments(activeProfile.role))
+            .filter((item) => !item.requiresDocumentGenerator || canViewDocumentGenerator(activeProfile.role))
             .map((item) => (
               <NavLink key={item.label} to={item.path} className="sidebar-link">
                 <item.icon size={18} />

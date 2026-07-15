@@ -17,6 +17,9 @@ const crmNotificationViewerRoles = new Set<AppRole>(["admin", "management", "crm
 const documentViewerRoles = new Set<AppRole>(["admin", "management", "crm_staff", "accounts", "legal", "construction_head"]);
 const documentContributorRoles = new Set<AppRole>(["admin", "management", "crm_staff", "accounts", "legal"]);
 const documentDeletionApproverRoles = new Set<AppRole>(["admin", "management"]);
+const documentGeneratorViewerRoles = new Set<AppRole>(["admin", "management", "crm_staff", "accounts"]);
+const demandDocumentEditorRoles = new Set<AppRole>(["admin", "management", "crm_staff"]);
+const demandDocumentReviewerRoles = new Set<AppRole>(["admin", "management"]);
 
 const roleLabels: Record<AppRole, string> = {
   admin: "Admin",
@@ -65,6 +68,18 @@ export function canContributeDocuments(role: AppRole | null | undefined) {
 
 export function canApproveDocumentDeletion(role: AppRole | null | undefined) {
   return role ? documentDeletionApproverRoles.has(role) : false;
+}
+
+export function canViewDocumentGenerator(role: AppRole | null | undefined) {
+  return role ? documentGeneratorViewerRoles.has(role) : false;
+}
+
+export function canEditDemandDocuments(role: AppRole | null | undefined) {
+  return role ? demandDocumentEditorRoles.has(role) : false;
+}
+
+export function canReviewDemandDocuments(role: AppRole | null | undefined) {
+  return role ? demandDocumentReviewerRoles.has(role) : false;
 }
 
 export function canManageReceipts(role: AppRole | null | undefined) {

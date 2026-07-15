@@ -6,6 +6,75 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 
 
 class MigrationSqlTests(unittest.TestCase):
+    def test_document_generator_foundation_is_guarded_versioned_and_template_blocked(self):
+        sql_path = BASE_DIR / "supabase" / "migrations" / "20260715171158_document_generator_foundation.sql"
+        self.assertTrue(sql_path.exists())
+        normalized = " ".join(sql_path.read_text(encoding="utf-8").lower().split())
+
+        for table in [
+            "document_templates",
+            "document_template_versions",
+            "document_generation_constant_versions",
+            "generated_documents",
+            "generated_document_versions",
+            "operational_demand_cases",
+            "operational_demand_events",
+            "demand_receipt_allocations",
+            "demand_receipt_allocation_versions",
+        ]:
+            self.assertIn(f"create table public.{table}", normalized)
+            self.assertIn(f"alter table public.{table} enable row level security", normalized)
+
+        self.assertIn("generated_document_versions_one_active_idx", normalized)
+        self.assertIn("demand_receipt_allocation_versions_one_active_idx", normalized)
+        self.assertIn("is_development_placeholder", normalized)
+        self.assertIn("not an approved letter", normalized)
+        self.assertIn("development previews cannot be issued", normalized)
+        self.assertIn("issuance is blocked until approved database numbering", normalized)
+        self.assertNotIn("supplied_number", normalized)
+        self.assertIn("make_interval(days =>", normalized)
+        self.assertIn("then 'generate_reminder'", normalized)
+        self.assertIn("set search_path = ''", normalized)
+
+        for view in [
+            "document_generator_candidates",
+            "document_generator_context",
+            "generated_document_workspace",
+            "generated_document_history",
+            "demand_action_inbox",
+            "demand_receipt_allocation_workspace",
+        ]:
+            self.assertIn(f"create or replace view public.{view}", normalized)
+            self.assertIn("security_invoker = true", normalized)
+
+        for function in [
+            "create_demand_draft",
+            "save_generated_document_draft",
+            "submit_generated_document",
+            "review_generated_document",
+            "issue_generated_document",
+            "save_demand_receipt_allocation",
+        ]:
+            signature = f"function public.{function}(jsonb)"
+            self.assertIn(f"revoke all on {signature} from public, anon, authenticated", normalized)
+            self.assertIn(f"grant execute on {signature} to authenticated", normalized)
+
+        for forbidden in [
+            "update public.payment_plan_milestones",
+            "delete from public.payment_plan_milestones",
+            "update public.demand_lines",
+            "delete from public.demand_lines",
+            "update public.receipt_lines",
+            "delete from public.receipt_lines",
+            "update public.customers",
+            "delete from public.customers",
+            "update public.bookings",
+            "delete from public.bookings",
+            "update public.units",
+            "delete from public.units",
+        ]:
+            self.assertNotIn(forbidden, normalized)
+
     def test_schema_contains_required_tables_and_rls(self):
         sql = (BASE_DIR / "migrations" / "001_initial_supabase_schema.sql").read_text(
             encoding="utf-8"
