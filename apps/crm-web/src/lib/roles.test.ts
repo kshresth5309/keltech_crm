@@ -83,13 +83,13 @@ describe("role helpers", () => {
     expect(canApproveDocumentDeletion("construction_head")).toBe(false);
   });
 
-  it("limits the CRM notification inbox to collection decision roles", () => {
+  it("shows the CRM notification inbox to collection decision and assigned-work roles", () => {
     expect(canViewCrmNotifications("admin")).toBe(true);
     expect(canViewCrmNotifications("management")).toBe(true);
     expect(canViewCrmNotifications("crm_staff")).toBe(true);
     expect(canViewCrmNotifications("construction_head")).toBe(false);
-    expect(canViewCrmNotifications("accounts")).toBe(false);
-    expect(canViewCrmNotifications("legal")).toBe(false);
+    expect(canViewCrmNotifications("accounts")).toBe(true);
+    expect(canViewCrmNotifications("legal")).toBe(true);
   });
 
   it("allows only admin and management to view the management dashboard", () => {

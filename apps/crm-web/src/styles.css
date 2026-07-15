@@ -1209,6 +1209,33 @@ p {
   border-left-color: #d97706;
 }
 
+.notification-card.overdue {
+  border-left-color: #c2410c;
+}
+
+.notification-card.due_today {
+  border-left-color: #2563eb;
+}
+
+.notification-card.scheduled {
+  border-left-color: #248052;
+}
+
+.notification-card.overdue .notification-card-icon {
+  color: #b42318;
+  background: #fff1f0;
+}
+
+.notification-card.due_today .notification-card-icon {
+  color: #1d4ed8;
+  background: #eff6ff;
+}
+
+.notification-card.scheduled .notification-card-icon {
+  color: #15803d;
+  background: #ecfdf5;
+}
+
 .notification-card.acknowledged {
   border-left-color: #248052;
 }
@@ -1298,6 +1325,24 @@ p {
 .collection-trigger-chip.withdrawn {
   color: #596673;
   background: #e9edf0;
+}
+
+.collection-trigger-chip.overdue {
+  color: #b42318;
+  border-color: #fca5a5;
+  background: #fff1f0;
+}
+
+.collection-trigger-chip.due_today {
+  color: #1d4ed8;
+  border-color: #93c5fd;
+  background: #eff6ff;
+}
+
+.collection-trigger-chip.scheduled {
+  color: #15803d;
+  border-color: #86efac;
+  background: #ecfdf5;
 }
 
 @media (max-width: 800px) {

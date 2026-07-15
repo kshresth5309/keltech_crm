@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { Link, useOutletContext } from "react-router-dom";
-import { BellRing, Check, RotateCcw, Search, X } from "lucide-react";
+import { BellRing, CalendarClock, Check, RotateCcw, Search, X } from "lucide-react";
 import type { AppProfile } from "../auth/profile";
 import { canManageAllCollections, canViewCrmNotifications, roleLabel } from "../../lib/roles";
 import { compactText, formatCurrency, formatDate } from "../../lib/format";
 import { paymentPlanDueAmount, paymentPlanDuePercent } from "../units/paymentPlanNormalizer";
 import { saveCrmNotificationStatus, useCrmNotifications, useRefreshCrmNotifications } from "./api";
 import { filterNotifications, summarizeNotifications } from "./notificationModel";
-import type { CrmNotificationStatus } from "./types";
+import type { CollectionFollowUpNotificationRow, NotificationFilter } from "./types";
 
 type ShellContext = { profile: AppProfile };
 
@@ -17,7 +17,7 @@ export function NotificationsPage() {
   const notifications = useCrmNotifications(canView);
   const refresh = useRefreshCrmNotifications();
   const canReset = canManageAllCollections(profile.role);
-  const [status, setStatus] = useState<"all" | CrmNotificationStatus>("pending");
+  const [status, setStatus] = useState<NotificationFilter>("action_needed");
   const [search, setSearch] = useState("");
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -55,7 +55,7 @@ export function NotificationsPage() {
         <div className="page-heading dashboard-heading">
           <div>
             <h1>CRM Notifications</h1>
-            <p>Durable construction-to-collection alerts with shared review state and evidence snapshots.</p>
+            <p>Construction collection triggers and assigned collection follow-up reminders in one inbox.</p>
           </div>
           <span className="role-pill">{roleLabel(profile.role)}</span>
         </div>
@@ -66,18 +66,18 @@ export function NotificationsPage() {
       ) : (
         <>
           <section className="metric-grid notification-metrics">
-            <NotificationMetric label="Pending" value={summary.pending} detail={`${summary.oldestPendingDays} days oldest`} tone="amber" />
-            <NotificationMetric label="Acknowledged" value={summary.acknowledged} detail="CRM review recorded" tone="green" />
-            <NotificationMetric label="Dismissed" value={summary.dismissed} detail="Closed with reason" tone="blue" />
-            <NotificationMetric label="Withdrawn" value={summary.withdrawn} detail="Eligibility no longer active" tone="red" />
+            <NotificationMetric label="Action needed" value={summary.actionNeeded} detail={`${summary.oldestPendingDays} days oldest`} tone="amber" />
+            <NotificationMetric label="Overdue follow-ups" value={summary.overdueFollowUps} detail="Assigned collection work" tone="red" />
+            <NotificationMetric label="Due today" value={summary.dueTodayFollowUps} detail="Assigned collection work" tone="blue" />
+            <NotificationMetric label="Scheduled" value={summary.scheduledFollowUps} detail="Upcoming follow-ups" tone="green" />
           </section>
 
           <section className="notification-toolbar card-panel">
-            <div className="global-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search unit, tower, customer, or milestone" /></div>
+            <div className="global-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search unit, customer, milestone, follow-up, or assignee" /></div>
             <div className="notification-status-tabs">
-              {(["pending", "acknowledged", "dismissed", "withdrawn", "all"] as const).map((option) => (
+              {(["action_needed", "scheduled", "acknowledged", "dismissed", "withdrawn", "all"] as const).map((option) => (
                 <button type="button" className={status === option ? "active" : ""} key={option} onClick={() => setStatus(option)}>
-                  {option === "all" ? `All ${summary.total}` : option}
+                  {option === "all" ? `All ${summary.total}` : option.replace("_", " ")}
                 </button>
               ))}
             </div>
@@ -87,6 +87,9 @@ export function NotificationsPage() {
           {!visible.length ? <div className="empty-panel">No notifications match this view.</div> : (
             <section className="notification-list">
               {visible.map((row) => {
+                if (row.notification_kind === "collection_follow_up") {
+                  return <FollowUpNotificationCard key={row.notification_id} row={row} />;
+                }
                 const dueAmount = paymentPlanDueAmount({ due_amount: row.due_amount, raw_values: row.payment_plan_raw_values });
                 const duePercent = paymentPlanDuePercent({ due_percent: row.due_percent, raw_values: row.payment_plan_raw_values });
                 const actionable = row.notification_status !== "withdrawn";
@@ -149,8 +152,45 @@ export function NotificationsPage() {
   );
 }
 
+function FollowUpNotificationCard({ row }: { row: CollectionFollowUpNotificationRow }) {
+  const statusLabel = row.reminder_status === "due_today" ? "Due today" : row.reminder_status;
+  return (
+    <article className={`notification-card ${row.reminder_status}`}>
+      <div className="notification-card-icon"><CalendarClock size={19} /></div>
+      <div className="notification-card-body">
+        <div className="notification-card-heading">
+          <div>
+            <span className="eyebrow">Assigned collection follow-up</span>
+            <h2>{row.unit_id} · {formatFollowUpType(row.follow_up_type)}</h2>
+            <p>{compactText(row.customer_display_name)} · {row.tower} / Floor {row.floor_raw || "-"}</p>
+          </div>
+          <span className={`collection-trigger-chip ${row.reminder_status}`}>{statusLabel}</span>
+        </div>
+
+        <div className="notification-evidence-grid">
+          <span>Scheduled for<strong>{formatDateTime(row.due_at)}</strong></span>
+          <span>Priority<strong>{formatFollowUpType(row.priority)}</strong></span>
+          <span>Assigned to<strong>{compactText(row.assigned_to_name)}</strong></span>
+          <span>Created by<strong>{compactText(row.created_by_name)}</strong></span>
+          <span>Customer city<strong>{compactText(row.customer_city)}</strong></span>
+          <span>Reminder state<strong>{statusLabel}</strong></span>
+        </div>
+
+        {row.reason_note ? <p className="notification-note">{row.reason_note}</p> : null}
+        <div className="notification-actions">
+          <Link className="secondary-button compact" to={`/collections?unit=${encodeURIComponent(row.unit_id)}`}>Open and update follow-up</Link>
+        </div>
+      </div>
+    </article>
+  );
+}
+
 function NotificationMetric({ label, value, detail, tone }: { label: string; value: number; detail: string; tone: "amber" | "green" | "blue" | "red" }) {
   return <div className={`metric-card ${tone}`}><span>{label}</span><strong>{value}</strong><small>{detail}</small></div>;
+}
+
+function formatFollowUpType(value: string) {
+  return value.replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
 function formatDateTime(value: string | null | undefined) {

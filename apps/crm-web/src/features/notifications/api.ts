@@ -1,27 +1,35 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../lib/supabase";
-import type { CrmNotificationRow } from "./types";
+import type { CollectionFollowUpNotificationRow, ConstructionNotificationRow, CrmNotificationRow } from "./types";
 
 export function useCrmNotifications(enabled: boolean) {
   return useQuery({
-    queryKey: ["notifications", "construction-collection"],
+    queryKey: ["notifications", "crm-inbox"],
     enabled,
     queryFn: async () => {
-      const rows: CrmNotificationRow[] = [];
-      const pageSize = 1000;
-      for (let from = 0; ; from += pageSize) {
-        const { data, error } = await supabase
-          .from("crm_notification_inbox")
-          .select("*")
-          .order("became_eligible_at", { ascending: true })
-          .range(from, from + pageSize - 1);
-        if (error) throw error;
-        const page = (data ?? []) as CrmNotificationRow[];
-        rows.push(...page);
-        if (page.length < pageSize) return rows;
-      }
+      const [construction, followUps] = await Promise.all([
+        fetchAllPages<ConstructionNotificationRow>("crm_notification_inbox", "became_eligible_at"),
+        fetchAllPages<CollectionFollowUpNotificationRow>("collection_follow_up_notification_inbox", "due_at"),
+      ]);
+      return [...construction, ...followUps] as CrmNotificationRow[];
     },
   });
+}
+
+async function fetchAllPages<T>(view: string, orderColumn: string) {
+  const rows: T[] = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await supabase
+      .from(view)
+      .select("*")
+      .order(orderColumn, { ascending: true })
+      .range(from, from + pageSize - 1);
+    if (error) throw error;
+    const page = (data ?? []) as T[];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
 }
 
 export function useRefreshCrmNotifications() {

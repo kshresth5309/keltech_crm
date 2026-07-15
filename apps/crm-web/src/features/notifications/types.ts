@@ -1,6 +1,8 @@
 export type CrmNotificationStatus = "pending" | "acknowledged" | "dismissed" | "withdrawn";
+export type FollowUpReminderStatus = "overdue" | "due_today" | "scheduled";
+export type NotificationFilter = "action_needed" | "scheduled" | "acknowledged" | "dismissed" | "withdrawn" | "all";
 
-export type CrmNotificationRow = {
+export type ConstructionNotificationRow = {
   notification_id: string;
   notification_kind: "construction_collection_trigger";
   unit_id: string;
@@ -30,9 +32,37 @@ export type CrmNotificationRow = {
   notification_created_at: string;
 };
 
+export type CollectionFollowUpNotificationRow = {
+  notification_id: string;
+  notification_kind: "collection_follow_up";
+  follow_up_id: string;
+  case_id: string;
+  unit_id: string;
+  tower: string;
+  floor_raw: string | null;
+  due_at: string;
+  follow_up_type: string;
+  priority: "low" | "normal" | "high" | "urgent";
+  reason_note: string | null;
+  assigned_to: string | null;
+  assigned_to_name: string | null;
+  created_by: string;
+  created_by_name: string | null;
+  customer_display_name: string | null;
+  customer_city: string | null;
+  reminder_status: FollowUpReminderStatus;
+  notification_created_at: string;
+};
+
+export type CrmNotificationRow = ConstructionNotificationRow | CollectionFollowUpNotificationRow;
+
 export type CrmNotificationSummary = {
   total: number;
-  pending: number;
+  actionNeeded: number;
+  overdueFollowUps: number;
+  dueTodayFollowUps: number;
+  scheduledFollowUps: number;
+  constructionPending: number;
   acknowledged: number;
   dismissed: number;
   withdrawn: number;
