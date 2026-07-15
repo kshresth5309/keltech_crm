@@ -756,6 +756,54 @@ class MigrationSqlTests(unittest.TestCase):
         self.assertNotIn("insert into public.receipt_lines", normalized)
         self.assertNotIn("update public.payment_plan_milestones", normalized)
 
+    def test_unit_documents_are_versioned_role_scoped_and_require_deletion_approval(self):
+        sql_path = BASE_DIR / "migrations" / "023_unit_documents_v1.sql"
+        self.assertTrue(sql_path.exists())
+        normalized = " ".join(sql_path.read_text(encoding="utf-8").lower().split())
+
+        for table in [
+            "unit_documents",
+            "unit_document_versions",
+            "unit_document_deletion_requests",
+        ]:
+            self.assertIn(f"create table if not exists public.{table}", normalized)
+            self.assertIn(f"alter table public.{table} enable row level security", normalized)
+
+        self.assertIn("unit_document_versions_one_active_idx", normalized)
+        self.assertIn("unit_document_deletion_one_pending_idx", normalized)
+        self.assertIn("array['admin', 'management', 'crm_staff', 'accounts', 'legal']", normalized)
+        self.assertIn("only admin or management can review document deletion requests", normalized)
+        self.assertIn("create or replace function public.save_unit_document", normalized)
+        self.assertIn("'request_delete'", normalized)
+        self.assertIn("'review_delete'", normalized)
+        self.assertIn("'deletion_approved'", normalized)
+        self.assertIn("document_status = 'archived'", normalized)
+        self.assertNotIn("delete from public.unit_documents", normalized)
+        self.assertNotIn("delete from public.unit_document_versions", normalized)
+
+        for view in [
+            "unit_document_workspace",
+            "unit_document_history",
+            "unit_document_deletion_queue",
+        ]:
+            self.assertIn(f"create or replace view public.{view}", normalized)
+            self.assertIn("security_invoker = true", normalized)
+            self.assertIn(f"grant select on public.{view} to authenticated", normalized)
+
+        for fragment in [
+            "update public.units",
+            "delete from public.units",
+            "update public.customers",
+            "delete from public.customers",
+            "update public.demand_lines",
+            "delete from public.demand_lines",
+            "update public.receipt_lines",
+            "delete from public.receipt_lines",
+            "update public.payment_plan_milestones",
+            "delete from public.payment_plan_milestones",
+        ]:
+            self.assertNotIn(fragment, normalized)
+
 
 if __name__ == "__main__":
     unittest.main()

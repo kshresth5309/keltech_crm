@@ -17,6 +17,7 @@ import {
 } from "../receipts/receiptWorkflowModel";
 import type { ReceiptWorkflowDraft } from "../receipts/types";
 import { ConstructionUnitVisibility } from "../construction/ConstructionUnitVisibility";
+import { UnitDocumentsSection } from "../documents/UnitDocumentsSection";
 import { saveIssueReview, useUnitDetail } from "./api";
 import { CustomerEditDrawer, UnitEditDrawer } from "./EditDrawers";
 import { ExpandableSection } from "./ExpandableSection";
@@ -311,6 +312,8 @@ export function UnitDetail({ unit, profile }: UnitDetailProps) {
             history={detail.data?.constructionHistory ?? []}
             triggers={detail.data?.constructionTriggers ?? []}
           />
+
+          <UnitDocumentsSection unit={unit} role={profile.role} />
 
           <section className="lower-grid">
             <Remarks remarks={detail.data?.remarks ?? []} />

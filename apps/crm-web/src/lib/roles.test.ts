@@ -7,12 +7,15 @@ import {
   canManageCollections,
   canManageConstructionConfiguration,
   canManageConstructionProgress,
+  canApproveDocumentDeletion,
+  canContributeDocuments,
   canViewManagementDashboard,
   canViewAllCollections,
   canViewAssignedCollections,
   canViewCollections,
   canViewConstruction,
   canViewCrmNotifications,
+  canViewDocuments,
   canViewPii,
   roleLabel,
 } from "./roles";
@@ -60,6 +63,24 @@ describe("role helpers", () => {
     expect(canManageBookings("crm_staff")).toBe(false);
     expect(canManageBookings("legal")).toBe(false);
     expect(canManageBookings(null)).toBe(false);
+  });
+
+  it("allows all document contributors to use every category and scopes deletion approval", () => {
+    for (const role of ["admin", "management", "crm_staff", "accounts", "legal"] as const) {
+      expect(canViewDocuments(role)).toBe(true);
+      expect(canContributeDocuments(role)).toBe(true);
+    }
+    expect(canViewDocuments("construction_head")).toBe(true);
+    expect(canContributeDocuments("construction_head")).toBe(false);
+    expect(canViewDocuments(null)).toBe(false);
+    expect(canContributeDocuments(null)).toBe(false);
+
+    expect(canApproveDocumentDeletion("admin")).toBe(true);
+    expect(canApproveDocumentDeletion("management")).toBe(true);
+    expect(canApproveDocumentDeletion("crm_staff")).toBe(false);
+    expect(canApproveDocumentDeletion("accounts")).toBe(false);
+    expect(canApproveDocumentDeletion("legal")).toBe(false);
+    expect(canApproveDocumentDeletion("construction_head")).toBe(false);
   });
 
   it("limits the CRM notification inbox to collection decision roles", () => {

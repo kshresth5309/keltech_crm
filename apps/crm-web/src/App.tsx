@@ -10,6 +10,7 @@ import { LedgerPage } from "./features/ledger/LedgerPage";
 import { UnitsPage } from "./features/units/UnitsPage";
 import { ConstructionPage } from "./features/construction/ConstructionPage";
 import { NotificationsPage } from "./features/notifications/NotificationsPage";
+import { DocumentsPage } from "./features/documents/DocumentsPage";
 
 export default function App() {
   return (
@@ -28,6 +29,7 @@ export default function App() {
           <Route path="/collections" element={<CollectionPage />} />
           <Route path="/construction" element={<ConstructionPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />
+          <Route path="/documents" element={<DocumentsPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/units" replace />} />
