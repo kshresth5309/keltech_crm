@@ -44,6 +44,11 @@
 .demand-form { display: grid; gap: 14px; }
 .demand-form label { display: grid; gap: 6px; font-weight: 650; }
 .demand-form label > span { color: #657086; font-size: 12px; font-weight: 400; }
+.document-placeholder-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 760px) { .document-placeholder-grid { grid-template-columns: 1fr; } }
+.bank-account-summary { display: grid; gap: 4px; padding: 12px; border: 1px solid #d9deea; border-radius: 10px; background: #f8fafc; color: #30394b; }
+.bank-account-summary span, .bank-account-summary small { overflow-wrap: anywhere; }
+.bank-account-summary small { color: #8b5b11; }
 .calculation-row { display: flex; justify-content: space-between; gap: 12px; padding: 10px 0; border-bottom: 1px solid #dce3ec; }
 .structured-preview { position: relative; overflow: hidden; min-height: 300px; }
 .preview-watermark { margin: 12px 0 20px; padding: 10px; border: 2px dashed #c07b24; color: #8a5312; text-align: center; font-size: 14px; font-weight: 800; letter-spacing: .08em; transform: rotate(-1deg); }

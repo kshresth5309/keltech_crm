@@ -1,17 +1,18 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../lib/supabase";
-import type { CollectionFollowUpNotificationRow, ConstructionNotificationRow, CrmNotificationRow } from "./types";
+import type { CollectionFollowUpNotificationRow, ConstructionNotificationRow, CrmNotificationRow, DocumentWorkflowNotificationRow } from "./types";
 
 export function useCrmNotifications(enabled: boolean) {
   return useQuery({
     queryKey: ["notifications", "crm-inbox"],
     enabled,
     queryFn: async () => {
-      const [construction, followUps] = await Promise.all([
+      const [construction, followUps, documentReminders] = await Promise.all([
         fetchAllPages<ConstructionNotificationRow>("crm_notification_inbox", "became_eligible_at"),
         fetchAllPages<CollectionFollowUpNotificationRow>("collection_follow_up_notification_inbox", "due_at"),
+        fetchAllPages<DocumentWorkflowNotificationRow>("document_workflow_notification_inbox", "due_at"),
       ]);
-      return [...construction, ...followUps] as CrmNotificationRow[];
+      return [...construction, ...followUps, ...documentReminders] as CrmNotificationRow[];
     },
   });
 }

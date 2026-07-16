@@ -14,15 +14,19 @@ describe("document workflow foundation", () => {
     expect(canEditDocumentState("issued")).toBe(false);
   });
 
-  it("always marks the development fixture as template-blocked", () => {
+  it("allows a complete form to generate a review draft with warnings", () => {
     const result = validateDevelopmentDraft({
-      customerDisplayName: "Masked Customer",
-      paymentMilestone: "Development milestone",
-      manualNote: "",
+      values: { customer_name: "Customer", unit_no: "K3-504", project_name: "Kumar Imperial Greens", net_amount: "27,94,194" },
       overrideReason: "",
+      bankAccountVersionId: "21000000-0000-4000-8000-000000000002",
     });
-    expect(result.state).toBe("blocked_template");
-    expect(result.messages.join(" ")).toContain("Approved DOCX template");
+    expect(result.state).toBe("warnings");
+    expect(result.messages.join(" ")).toContain("Draft DOCX generation");
+  });
+
+  it("requires an explicit bank selection", () => {
+    const result = validateDevelopmentDraft({ values: { customer_name: "Customer", unit_no: "K3-504", project_name: "Project", net_amount: "100" }, overrideReason: "", bankAccountVersionId: "" });
+    expect(result.messages.join(" ")).toContain("Select the bank account");
   });
 
   it("detects material changes independent of object key order", () => {

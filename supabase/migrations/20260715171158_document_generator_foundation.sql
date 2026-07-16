@@ -730,7 +730,7 @@ with (security_invoker = true)
 as
 select gd.id as document_id, gd.unit_id, gd.document_type, gd.demand_case_id, gd.source_trigger_key,
     v.id as version_id, v.version_no, v.lifecycle_state, v.validation_state, v.validation_messages,
-    v.template_version_id, t.name as template_name, t.version_no as template_version_no,
+    v.template_version_id, dt.name as template_name, t.version_no as template_version_no,
     t.is_development_placeholder, v.source_snapshot, v.final_values, v.override_map,
     v.calculation_snapshot, t.reminder_configuration, v.document_number, v.drive_url, v.approved_by, v.approved_at,
     v.issued_by, v.issued_at, v.delivery_method, v.delivery_recipient, v.dispatch_reference,
@@ -738,6 +738,7 @@ select gd.id as document_id, gd.unit_id, gd.document_type, gd.demand_case_id, gd
 from public.generated_documents gd
 join public.generated_document_versions v on v.document_id=gd.id and v.version_status='active'
 join public.document_template_versions t on t.id=v.template_version_id
+join public.document_templates dt on dt.id=t.template_id
 left join public.operational_demand_cases d on d.id=gd.demand_case_id
 where crm_private.has_app_role(array['admin','management','crm_staff','accounts']);
 

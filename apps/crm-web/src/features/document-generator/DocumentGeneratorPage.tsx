@@ -37,7 +37,7 @@ export function DocumentGeneratorPage() {
 
       <section className="development-warning">
         <ShieldAlert size={20} />
-        <div><strong>Development foundation only</strong><span>No approved DOCX template, legal wording, placeholder mapping, calculation rule, numbering pattern, or reminder cadence is installed. Preview data below is not an approved letter.</span></div>
+        <div><strong>Source-derived candidates · development only</strong><span>Autofilled placeholder forms and draft DOCX generation are available for review. Legal wording, final calculations, numbering, approval, and issuance remain blocked.</span></div>
       </section>
 
       <section className="document-generator-toolbar card-panel">
@@ -49,6 +49,7 @@ export function DocumentGeneratorPage() {
           <option value="awaiting_approval">Awaiting approval</option>
           <option value="issue">Ready to issue</option>
           <option value="view_issued">Issued</option>
+          <option value="generate_reminder">Generate reminder</option>
           <option value="review_payment">Review payment</option>
         </select>
       </section>
@@ -72,6 +73,8 @@ function DocumentActionCard({ row }: { row: DocumentGeneratorCandidate }) {
     construction_progress_version_id: row.construction_progress_version_id,
   });
   if (row.generated_document_id) params.set("document_id", row.generated_document_id);
+  if (row.next_action === "generate_reminder") params.set("document_type", "reminder_1");
+  if (row.demand_case_id) params.set("demand_case_id", row.demand_case_id);
   return (
     <article className="document-action-card">
       <div className="document-action-icon">{row.next_action === "generate_demand" ? <FilePlus2 size={20} /> : <FileClock size={20} />}</div>

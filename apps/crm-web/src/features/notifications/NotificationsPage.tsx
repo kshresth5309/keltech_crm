@@ -7,7 +7,7 @@ import { compactText, formatCurrency, formatDate } from "../../lib/format";
 import { paymentPlanDueAmount, paymentPlanDuePercent } from "../units/paymentPlanNormalizer";
 import { saveCrmNotificationStatus, useCrmNotifications, useRefreshCrmNotifications } from "./api";
 import { filterNotifications, summarizeNotifications } from "./notificationModel";
-import type { CollectionFollowUpNotificationRow, NotificationFilter } from "./types";
+import type { CollectionFollowUpNotificationRow, DocumentWorkflowNotificationRow, NotificationFilter } from "./types";
 
 type ShellContext = { profile: AppProfile };
 
@@ -55,7 +55,7 @@ export function NotificationsPage() {
         <div className="page-heading dashboard-heading">
           <div>
             <h1>CRM Notifications</h1>
-            <p>Construction collection triggers and assigned collection follow-up reminders in one inbox.</p>
+            <p>Demand triggers, collection follow-ups, and document reminder eligibility in one inbox.</p>
           </div>
           <span className="role-pill">{roleLabel(profile.role)}</span>
         </div>
@@ -89,6 +89,9 @@ export function NotificationsPage() {
               {visible.map((row) => {
                 if (row.notification_kind === "collection_follow_up") {
                   return <FollowUpNotificationCard key={row.notification_id} row={row} />;
+                }
+                if (row.notification_kind === "document_reminder") {
+                  return <DocumentReminderNotificationCard key={row.notification_id} row={row} />;
                 }
                 const dueAmount = paymentPlanDueAmount({ due_amount: row.due_amount, raw_values: row.payment_plan_raw_values });
                 const duePercent = paymentPlanDuePercent({ due_percent: row.due_percent, raw_values: row.payment_plan_raw_values });
@@ -158,6 +161,37 @@ export function NotificationsPage() {
         </>
       )}
     </main>
+  );
+}
+
+function DocumentReminderNotificationCard({ row }: { row: DocumentWorkflowNotificationRow }) {
+  const statusLabel = row.reminder_status === "due_today" ? "Due today" : row.reminder_status;
+  return (
+    <article className={`notification-card ${row.reminder_status}`}>
+      <div className="notification-card-icon"><BellRing size={19} /></div>
+      <div className="notification-card-body">
+        <div className="notification-card-heading">
+          <div>
+            <span className="eyebrow">Document reminder eligibility</span>
+            <h2>{row.unit_id} · {formatFollowUpType(row.next_document_type)}</h2>
+            <p>{compactText(row.customer_display_name)} · {row.tower} / Floor {row.floor_raw || "-"}</p>
+          </div>
+          <span className={`collection-trigger-chip ${row.reminder_status}`}>{statusLabel}</span>
+        </div>
+        <div className="notification-evidence-grid">
+          <span>Previous document<strong>{formatFollowUpType(row.previous_document_type)}</strong></span>
+          <span>Issued<strong>{formatDateTime(row.issued_at)}</strong></span>
+          <span>Reminder due<strong>{formatDateTime(row.due_at)}</strong></span>
+          <span>Outstanding balance<strong>{formatCurrency(row.current_balance)}</strong></span>
+        </div>
+        <p className="muted">Eligibility requires an issued prior document, the configured reminder interval, and a positive allocated balance. Draft DOCX generation is available; issuance remains blocked.</p>
+        <div className="notification-actions">
+          {row.reminder_status !== "scheduled" ? <Link className="primary-button compact" to={`/document-generator/demand?${new URLSearchParams({ trigger_key: row.trigger_key, unit_id: row.unit_id, demand_case_id: row.demand_case_id, document_type: row.next_document_type, previous_document_id: row.previous_document_id }).toString()}`}>Generate {formatFollowUpType(row.next_document_type)}</Link> : null}
+          <Link className="secondary-button compact" to="/document-generator">Open Document Generator</Link>
+          <Link className="secondary-button compact" to={`/collections?unit=${encodeURIComponent(row.unit_id)}`}>Review receipts</Link>
+        </div>
+      </div>
+    </article>
   );
 }
 

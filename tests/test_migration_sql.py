@@ -6,6 +6,58 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 
 
 class MigrationSqlTests(unittest.TestCase):
+    def test_document_autofill_and_draft_render_are_guarded_and_non_destructive(self):
+        sql_path = BASE_DIR / "supabase" / "migrations" / "20260716150000_document_autofill_and_draft_render.sql"
+        self.assertTrue(sql_path.exists())
+        normalized = " ".join(sql_path.read_text(encoding="utf-8").lower().split())
+        for function in ["get_document_generation_autofill", "create_reminder_draft", "record_generated_document_render"]:
+            signature = f"function public.{function}(jsonb)"
+            self.assertIn(f"revoke all on {signature} from public,anon,authenticated", normalized)
+            self.assertIn(f"grant execute on {signature} to authenticated", normalized)
+        self.assertGreaterEqual(normalized.count("security definer"), 3)
+        self.assertGreaterEqual(normalized.count("set search_path = ''"), 3)
+        self.assertIn("generated_documents_one_demand_stage_idx", normalized)
+        self.assertIn("n.due_at <= now()", normalized)
+        self.assertIn("coalesce(n.current_balance,0) > 0", normalized)
+        self.assertIn("sha-256 checksum", normalized)
+        self.assertIn("draft docx generated for internal review only", normalized)
+        self.assertNotIn("service_role", normalized)
+        for forbidden in ["update public.customers", "delete from public.customers", "update public.payment_plan_milestones", "delete from public.payment_plan_milestones", "update public.receipt_lines", "delete from public.receipt_lines", "update public.units", "delete from public.units"]:
+            self.assertNotIn(forbidden, normalized)
+
+    def test_source_templates_bank_accounts_and_reminder_policy_are_guarded(self):
+        sql_path = BASE_DIR / "supabase" / "migrations" / "20260715193000_source_templates_bank_and_reminder_policy.sql"
+        self.assertTrue(sql_path.exists())
+        normalized = " ".join(sql_path.read_text(encoding="utf-8").lower().split())
+
+        for table in ["document_bank_accounts", "document_bank_account_versions"]:
+            self.assertIn(f"create table public.{table}", normalized)
+            self.assertIn(f"alter table public.{table} enable row level security", normalized)
+
+        for view in ["document_bank_account_workspace", "document_reminder_policy", "document_workflow_notification_inbox", "document_generator_context"]:
+            self.assertIn(f"create or replace view public.{view}", normalized)
+            self.assertIn("security_invoker = true", normalized)
+
+        self.assertIn("canonicalize_document_bank_snapshot", normalized)
+        self.assertIn("bank.account_version_id", normalized)
+        self.assertIn("milestone_plus_previous_unpaid", normalized)
+        self.assertIn("previous_unpaid_candidate", normalized)
+        self.assertIn('"stage":"reminder_1","days_after_previous_stage":10', normalized)
+        self.assertIn("'reminder_2'", normalized)
+        self.assertIn("'reminder_3'", normalized)
+        self.assertIn("'final_reminder'", normalized)
+        self.assertIn("set search_path = ''", normalized)
+        self.assertNotIn("service_role", normalized)
+        self.assertNotIn("payment_receipt", normalized)
+
+        for forbidden in [
+            "update public.payment_plan_milestones", "delete from public.payment_plan_milestones",
+            "update public.demand_lines", "delete from public.demand_lines",
+            "update public.receipt_lines", "delete from public.receipt_lines",
+            "update public.customers", "update public.bookings", "update public.units",
+        ]:
+            self.assertNotIn(forbidden, normalized)
+
     def test_document_generator_foundation_is_guarded_versioned_and_template_blocked(self):
         sql_path = BASE_DIR / "supabase" / "migrations" / "20260715171158_document_generator_foundation.sql"
         self.assertTrue(sql_path.exists())
@@ -26,6 +78,8 @@ class MigrationSqlTests(unittest.TestCase):
             self.assertIn(f"alter table public.{table} enable row level security", normalized)
 
         self.assertIn("generated_document_versions_one_active_idx", normalized)
+        self.assertIn("join public.document_templates dt on dt.id=t.template_id", normalized)
+        self.assertIn("dt.name as template_name", normalized)
         self.assertIn("demand_receipt_allocation_versions_one_active_idx", normalized)
         self.assertIn("is_development_placeholder", normalized)
         self.assertIn("not an approved letter", normalized)

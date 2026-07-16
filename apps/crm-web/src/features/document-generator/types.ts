@@ -9,6 +9,7 @@ export type DocumentLifecycleState =
   | "withdrawn";
 
 export type DocumentValidationState = "incomplete" | "warnings" | "valid" | "blocked_template";
+export type DemandDocumentType = "demand_letter" | "reminder_1" | "reminder_2" | "reminder_3" | "final_reminder";
 
 export type DemandAction =
   | "generate_demand"
@@ -50,6 +51,25 @@ export type DocumentGeneratorContext = DocumentGeneratorCandidate & {
   development_template_version_id: string;
   development_only: boolean;
   preview_notice: string;
+  previous_unpaid_candidate: number;
+  candidate_net_demand: number;
+  calculation_review_required: boolean;
+};
+
+export type DocumentBankAccount = {
+  bank_account_id: string;
+  account_key: string;
+  display_label: string;
+  account_version_id: string;
+  version_no: number;
+  company_name: string;
+  bank_name: string;
+  account_number: string;
+  account_last4: string;
+  ifsc_code: string;
+  branch_address: string;
+  verification_status: "user_provided" | "verified" | "rejected";
+  supplied_at: string;
 };
 
 export type GeneratedDocumentWorkspaceRow = {
@@ -87,9 +107,26 @@ export type GeneratedDocumentWorkspaceRow = {
   created_at: string;
 };
 
+export type DocumentAutofill = {
+  trigger_key: string;
+  unit_id: string;
+  tower: string;
+  floor: string | null;
+  milestone: string | null;
+  due_percent: number | null;
+  current_due_amount: number | null;
+  previous_unpaid_candidate: number;
+  candidate_net_demand: number;
+  customer: { name: string | null; mobile: string | null; address: string | null; city: string | null };
+  payment_plan_rows: Array<{ sequence_no: number; milestone: string | null; due_percent: number | null; due_amount: number | null }>;
+  received_total: number;
+  defaults: { project_name: string; project_address: string; crm_phone: string; payment_days: string; payment_days_words: string; salutation: string };
+  development_only: true;
+  preview_notice: string;
+};
+
 export type DevelopmentDemandDraft = {
-  customerDisplayName: string;
-  paymentMilestone: string;
-  manualNote: string;
+  values: Record<string, string>;
   overrideReason: string;
+  bankAccountVersionId: string;
 };

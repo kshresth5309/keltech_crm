@@ -54,7 +54,27 @@ export type CollectionFollowUpNotificationRow = {
   notification_created_at: string;
 };
 
-export type CrmNotificationRow = ConstructionNotificationRow | CollectionFollowUpNotificationRow;
+export type DocumentWorkflowNotificationRow = {
+  notification_id: string;
+  notification_kind: "document_reminder";
+  demand_case_id: string;
+  trigger_key: string;
+  unit_id: string;
+  tower: string;
+  floor_raw: string | null;
+  customer_display_name: string | null;
+  previous_document_id: string;
+  previous_document_type: string;
+  next_document_type: "reminder_1" | "reminder_2" | "reminder_3" | "final_reminder";
+  issued_at: string;
+  due_at: string;
+  reminder_status: FollowUpReminderStatus;
+  current_balance: number;
+  notification_created_at: string;
+  issuance_blocked: boolean;
+};
+
+export type CrmNotificationRow = ConstructionNotificationRow | CollectionFollowUpNotificationRow | DocumentWorkflowNotificationRow;
 
 export type CrmNotificationSummary = {
   total: number;
