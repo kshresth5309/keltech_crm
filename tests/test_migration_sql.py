@@ -7,7 +7,7 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 
 class MigrationSqlTests(unittest.TestCase):
     def test_document_autofill_and_draft_render_are_guarded_and_non_destructive(self):
-        sql_path = BASE_DIR / "supabase" / "migrations" / "20260716150000_document_autofill_and_draft_render.sql"
+        sql_path = BASE_DIR / "supabase" / "migrations" / "20260716094207_document_autofill_and_draft_render.sql"
         self.assertTrue(sql_path.exists())
         normalized = " ".join(sql_path.read_text(encoding="utf-8").lower().split())
         for function in ["get_document_generation_autofill", "create_reminder_draft", "record_generated_document_render"]:
@@ -26,7 +26,7 @@ class MigrationSqlTests(unittest.TestCase):
             self.assertNotIn(forbidden, normalized)
 
     def test_source_templates_bank_accounts_and_reminder_policy_are_guarded(self):
-        sql_path = BASE_DIR / "supabase" / "migrations" / "20260715193000_source_templates_bank_and_reminder_policy.sql"
+        sql_path = BASE_DIR / "supabase" / "migrations" / "20260716094151_source_templates_bank_and_reminder_policy.sql"
         self.assertTrue(sql_path.exists())
         normalized = " ".join(sql_path.read_text(encoding="utf-8").lower().split())
 
@@ -59,7 +59,7 @@ class MigrationSqlTests(unittest.TestCase):
             self.assertNotIn(forbidden, normalized)
 
     def test_document_generator_foundation_is_guarded_versioned_and_template_blocked(self):
-        sql_path = BASE_DIR / "supabase" / "migrations" / "20260715171158_document_generator_foundation.sql"
+        sql_path = BASE_DIR / "supabase" / "migrations" / "20260716094126_document_generator_foundation.sql"
         self.assertTrue(sql_path.exists())
         normalized = " ".join(sql_path.read_text(encoding="utf-8").lower().split())
 

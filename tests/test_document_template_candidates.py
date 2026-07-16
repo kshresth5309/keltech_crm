@@ -58,7 +58,7 @@ class DocumentTemplateCandidateTests(unittest.TestCase):
         self.assertFalse((TEMPLATE_DIR / "payment-receipt-template-v1.docx").exists())
 
     def test_migration_checksums_match_candidate_files(self):
-        migration = (BASE_DIR / "supabase" / "migrations" / "20260715193000_source_templates_bank_and_reminder_policy.sql").read_text(encoding="utf-8")
+        migration = (BASE_DIR / "supabase" / "migrations" / "20260716094151_source_templates_bank_and_reminder_policy.sql").read_text(encoding="utf-8")
         for path in TEMPLATE_DIR.glob("*.docx"):
             checksum = hashlib.sha256(path.read_bytes()).hexdigest()
             self.assertIn(checksum, migration, f"Migration checksum is stale for {path.name}")
