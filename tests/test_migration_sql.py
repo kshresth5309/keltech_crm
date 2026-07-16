@@ -6,6 +6,51 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 
 
 class MigrationSqlTests(unittest.TestCase):
+    def test_cumulative_demand_calculation_uses_receipt_credit_and_excludes_interest(self):
+        sql_path = BASE_DIR / "supabase" / "migrations" / "20260716161112_cumulative_tax_inclusive_demand_calculation.sql"
+        self.assertTrue(sql_path.exists())
+        normalized = " ".join(sql_path.read_text(encoding="utf-8").lower().split())
+
+        self.assertIn("create or replace view public.document_generator_context", normalized)
+        self.assertIn("with (security_invoker = true)", normalized)
+        self.assertIn("coalesce(c.due_amount, 0) + coalesce(prior.prior_due_amount, 0) - coalesce(receipts.received_amount, 0)", normalized)
+        self.assertNotIn("coalesce(c.due_amount,0)+greatest(coalesce(prior.prior_due_amount,0)-coalesce(receipts.received_amount,0),0)", normalized)
+        self.assertIn('"excess_receipts_treatment":"advance_credit"', normalized)
+        self.assertIn('"interest_enabled":false', normalized)
+        self.assertIn("revoke all on table public.document_generator_context from public, anon, authenticated", normalized)
+        self.assertIn("grant select on table public.document_generator_context to authenticated", normalized)
+
+        for forbidden in [
+            "update public.payment_plan_milestones", "delete from public.payment_plan_milestones",
+            "update public.demand_lines", "delete from public.demand_lines",
+            "update public.receipt_lines", "delete from public.receipt_lines",
+            "update public.customers", "update public.bookings", "update public.units",
+        ]:
+            self.assertNotIn(forbidden, normalized)
+
+    def test_final_reminder_no_interest_template_is_versioned_and_guarded(self):
+        sql_path = BASE_DIR / "supabase" / "migrations" / "20260716164324_final_reminder_no_interest_v2.sql"
+        self.assertTrue(sql_path.exists())
+        normalized = " ".join(sql_path.read_text(encoding="utf-8").lower().split())
+
+        self.assertIn("final-reminder-template-v2.docx", normalized)
+        self.assertIn("542d5dcde991bb71cae6b470321b12e847a173d7240b251a00b3d9b94712acae", normalized)
+        self.assertIn("set version_status = 'superseded'", normalized)
+        self.assertIn('"interest_enabled":false', normalized)
+        self.assertIn("version.version_status = 'development'", normalized)
+        self.assertIn("create or replace function public.create_reminder_draft(request jsonb)", normalized)
+        self.assertIn("set search_path = ''", normalized)
+        self.assertIn("revoke all on function public.create_reminder_draft(jsonb) from public, anon, authenticated", normalized)
+        self.assertIn("grant execute on function public.create_reminder_draft(jsonb) to authenticated", normalized)
+
+        for forbidden in [
+            "update public.payment_plan_milestones", "delete from public.payment_plan_milestones",
+            "update public.demand_lines", "delete from public.demand_lines",
+            "update public.receipt_lines", "delete from public.receipt_lines",
+            "update public.customers", "update public.bookings", "update public.units",
+        ]:
+            self.assertNotIn(forbidden, normalized)
+
     def test_document_autofill_and_draft_render_are_guarded_and_non_destructive(self):
         sql_path = BASE_DIR / "supabase" / "migrations" / "20260716094207_document_autofill_and_draft_render.sql"
         self.assertTrue(sql_path.exists())

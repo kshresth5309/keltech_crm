@@ -53,15 +53,30 @@ class DocumentTemplateCandidateTests(unittest.TestCase):
     def test_only_letter_templates_are_generated(self):
         self.assertEqual(
             {path.name for path in TEMPLATE_DIR.glob("*.docx")},
-            {"demand-letter-template-v1.docx", "reminder-1-template-v1.docx", "final-reminder-template-v1.docx"},
+            {
+                "demand-letter-template-v1.docx",
+                "reminder-1-template-v1.docx",
+                "final-reminder-template-v1.docx",
+                "final-reminder-template-v2.docx",
+            },
         )
         self.assertFalse((TEMPLATE_DIR / "payment-receipt-template-v1.docx").exists())
 
     def test_migration_checksums_match_candidate_files(self):
-        migration = (BASE_DIR / "supabase" / "migrations" / "20260716094151_source_templates_bank_and_reminder_policy.sql").read_text(encoding="utf-8")
+        migration = "\n".join(
+            path.read_text(encoding="utf-8")
+            for path in sorted((BASE_DIR / "supabase" / "migrations").glob("*.sql"))
+        )
         for path in TEMPLATE_DIR.glob("*.docx"):
             checksum = hashlib.sha256(path.read_bytes()).hexdigest()
             self.assertIn(checksum, migration, f"Migration checksum is stale for {path.name}")
+
+    def test_current_final_reminder_excludes_interest_but_preserves_source_version(self):
+        source = document_text(TEMPLATE_DIR / "final-reminder-template-v1.docx").lower()
+        current = document_text(TEMPLATE_DIR / "final-reminder-template-v2.docx").lower()
+        self.assertIn("delayed payment interest", source)
+        self.assertNotIn("interest", current)
+        self.assertIn("all rights and remedies of the company", current)
 
     def test_docx_packages_are_valid_zip_archives(self):
         for path in TEMPLATE_DIR.glob("*.docx"):

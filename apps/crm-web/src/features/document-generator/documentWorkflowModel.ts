@@ -36,7 +36,23 @@ export function validateDevelopmentDraft(draft: DevelopmentDemandDraft): { state
   if (!draft.bankAccountVersionId) messages.push("Select the bank account to print in the document.");
   if (draft.overrideReason.trim() && draft.overrideReason.trim().length < 8) messages.push("Override reason must be at least 8 characters.");
   if (messages.length) return { state: "incomplete", messages };
-  return { state: "warnings", messages: ["Draft DOCX generation is available for internal review.", "Numbering, final calculations, legal approval, signatory approval, visual QA, and issuance remain blocked."] };
+  return { state: "warnings", messages: ["Draft DOCX generation is available for internal review.", "The cumulative due-less-receipts formula excludes interest. GST/component allocation, numbering, legal approval, signatory approval, visual QA, and issuance remain review-blocked."] };
+}
+
+export function calculateCumulativeDemand(input: { currentMilestone: number; earlierDues: number; receipts: number }) {
+  const currentMilestone = finiteAmount(input.currentMilestone);
+  const earlierDues = finiteAmount(input.earlierDues);
+  const receipts = Math.max(finiteAmount(input.receipts), 0);
+  const cumulativeDue = Math.max(currentMilestone + earlierDues, 0);
+
+  return {
+    cumulativeDue,
+    previousUnpaid: Math.max(earlierDues - receipts, 0),
+    receiptsAppliedToCurrent: Math.min(Math.max(receipts - earlierDues, 0), Math.max(currentMilestone, 0)),
+    netDemand: Math.max(cumulativeDue - receipts, 0),
+    advanceCredit: Math.max(receipts - cumulativeDue, 0),
+    interest: 0,
+  };
 }
 
 export function buildAutofillValues(data: DocumentAutofill, documentType: DemandDocumentType): Record<string,string> {
@@ -83,6 +99,7 @@ export function reminderEligibility(input: { issuedAt: string|null; outstandingB
 }
 
 function formatNumber(value: number) { return new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 }).format(value); }
+function finiteAmount(value: number) { return Number.isFinite(value) ? value : 0; }
 function sortObject(value: unknown): unknown {
   if(Array.isArray(value)) return value.map(sortObject);
   if(value&&typeof value==="object") return Object.fromEntries(Object.entries(value as Record<string,unknown>).sort(([a],[b])=>a.localeCompare(b)).map(([key,item])=>[key,sortObject(item)]));

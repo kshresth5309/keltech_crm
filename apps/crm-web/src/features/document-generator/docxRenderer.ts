@@ -6,7 +6,7 @@ const templateFiles: Record<DemandDocumentType,string> = {
   reminder_1: "reminder-1-template-v1.docx",
   reminder_2: "reminder-1-template-v1.docx",
   reminder_3: "reminder-1-template-v1.docx",
-  final_reminder: "final-reminder-template-v1.docx",
+  final_reminder: "final-reminder-template-v2.docx",
 };
 
 export async function renderDraftDocx(documentType: DemandDocumentType, values: Record<string,string>, unitId: string) {

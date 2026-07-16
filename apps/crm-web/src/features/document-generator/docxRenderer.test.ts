@@ -24,11 +24,13 @@ describe("draft DOCX merge",()=>{
   });
 
   it("escapes XML special characters in editable form values",()=>{
-    const template=readFileSync(resolve(process.cwd(),"public/document-templates/final-reminder-template-v1.docx"));
+    const template=readFileSync(resolve(process.cwd(),"public/document-templates/final-reminder-template-v2.docx"));
     const allXml=Object.entries(unzipSync(template)).filter(([name])=>name.endsWith(".xml")).map(([,bytes])=>strFromU8(bytes)).join("\n");
     const keys=[...allXml.matchAll(/\{\{([a-zA-Z0-9_]+)\}\}/g)].map((match)=>match[1]);
     const values=Object.fromEntries(keys.map((key)=>[key,"A & B <Review>"]));
     const merged=unzipSync(mergeTemplateBytes(template,values));
-    expect(strFromU8(merged["word/document.xml"])).toContain("A &amp; B &lt;Review&gt;");
+    const documentXml=strFromU8(merged["word/document.xml"]);
+    expect(documentXml).toContain("A &amp; B &lt;Review&gt;");
+    expect(documentXml.toLowerCase()).not.toContain("interest");
   });
 });

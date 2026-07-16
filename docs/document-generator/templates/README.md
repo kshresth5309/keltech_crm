@@ -8,7 +8,8 @@ They are **development-only candidate letters, not approved letters**. They may 
 
 - `demand-letter-template-v1.docx` — derived from the supplied 90% demand example.
 - `reminder-1-template-v1.docx` — derived from the supplied first reminder example. Its heading accepts reminder sequence 1, 2, or 3.
-- `final-reminder-template-v1.docx` — rebuilt as modern DOCX from recoverable text in the supplied legacy `.doc`; legal language remains unapproved.
+- `final-reminder-template-v1.docx` — preserved source-derived candidate containing the original recovered wording; superseded for new drafts.
+- `final-reminder-template-v2.docx` — current development candidate with the delayed-payment-interest clause removed; other legal language remains unapproved.
 - `placeholder-mapping.md` — canonical token contract and review status.
 - `source-audit.md` — source handling, differences, and unresolved approvals.
 

@@ -10,7 +10,7 @@ Both supplied DOCX examples are one-page A4 letters with a recipient block, subj
 
 ## Final reminder
 
-The legacy `.doc` could not be reliably rendered by the available converter. Recoverable text showed references to a demand letter and reminders, a seven-day payment request, delayed-payment interest and contractual remedies, a bank block, and a signatory. The modern candidate uses the shared letter layout. Legal review is mandatory.
+The legacy `.doc` could not be reliably rendered by the available converter. Recoverable text showed references to a demand letter and reminders, a seven-day payment request, contractual remedies, a bank block, and a signatory. The source also contained a delayed-payment-interest clause; that clause is intentionally excluded from candidate version 2 following the user-approved no-interest rule. The modern candidate uses the shared letter layout. Legal review is mandatory.
 
 ## Payment receipt
 
@@ -25,7 +25,7 @@ The five account options were supplied by the user on 15 July 2026. The UI label
 - Corporate letterhead/logo asset and exact typography.
 - Current company/project registered addresses and CRM contact.
 - Demand/reminder numbering pattern.
-- Tax, GST credit, interest, late fee, rounding, allocation, and amount-in-words rules.
+- Tax, GST credit, late fee, rounding, allocation, and amount-in-words rules. Interest is explicitly disabled.
 - Seven-day payment wording and all contractual/legal remedies.
 - Authorised signatory and approval policy.
 - Visual comparison of every merged output against an approved reference.

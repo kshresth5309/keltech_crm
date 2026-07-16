@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   activeAllocationTotal,
+  calculateCumulativeDemand,
   canEditDocumentState,
   materialDraftChanged,
   reminderEligibility,
@@ -40,6 +41,25 @@ describe("document workflow foundation", () => {
       { state: "reversed", amount: 5_000 },
       { state: "confirmed", amount: 10_000 },
     ])).toBe(35_000);
+  });
+
+  it("applies receipts left after earlier dues to the current milestone", () => {
+    expect(calculateCumulativeDemand({ currentMilestone: 50, earlierDues: 100, receipts: 120 })).toEqual({
+      cumulativeDue: 150,
+      previousUnpaid: 0,
+      receiptsAppliedToCurrent: 20,
+      netDemand: 30,
+      advanceCredit: 0,
+      interest: 0,
+    });
+  });
+
+  it("floors an overpaid demand at zero and carries advance credit", () => {
+    expect(calculateCumulativeDemand({ currentMilestone: 50, earlierDues: 100, receipts: 175 })).toMatchObject({
+      netDemand: 0,
+      advanceCredit: 25,
+      interest: 0,
+    });
   });
 
   it("uses issuance rather than draft time for reminder eligibility", () => {
