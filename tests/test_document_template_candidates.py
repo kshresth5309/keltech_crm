@@ -55,12 +55,23 @@ class DocumentTemplateCandidateTests(unittest.TestCase):
             {path.name for path in TEMPLATE_DIR.glob("*.docx")},
             {
                 "demand-letter-template-v1.docx",
+                "demand-letter-template-v2.docx",
                 "reminder-1-template-v1.docx",
                 "final-reminder-template-v1.docx",
                 "final-reminder-template-v2.docx",
             },
         )
         self.assertFalse((TEMPLATE_DIR / "payment-receipt-template-v1.docx").exists())
+
+    def test_demand_v2_uses_dynamic_milestone_and_gst_placeholders(self):
+        current = document_text(TEMPLATE_DIR / "demand-letter-template-v2.docx")
+        for placeholder in [
+            "{{r1_particular}}", "{{r2_particular}}", "{{r3_particular}}", "{{r4_particular}}",
+            "{{sgst_rate}}", "{{cgst_rate}}", "{{gst_rate}}",
+        ]:
+            self.assertIn(placeholder, current)
+        self.assertNotIn("SGST@6%", current)
+        self.assertNotIn("CGST@6%", current)
 
     def test_migration_checksums_match_candidate_files(self):
         migration = "\n".join(

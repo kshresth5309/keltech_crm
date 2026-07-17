@@ -20,6 +20,10 @@ Payment-receipt document generation was removed from the current scope on 16 Jul
 
 The five account options were supplied by the user on 15 July 2026. The UI label is bank name plus the last four digits. Full details come from a versioned bank record and are copied into the generated document snapshot, so later bank-detail edits cannot silently change historical documents.
 
+## Imported payment-plan autofill recovery
+
+The normalized due percentage and due amount columns are empty in the imported payment-plan rows, while their original spreadsheet values remain in `raw_values`. Template v2 uses a document-only, role-guarded read model to recover labelled percentages and base amounts without updating imported rows. GST is accepted only when the cumulative base reconciles to the existing unit tax-inclusive summary; unresolved or inconsistent evidence blocks draft generation instead of becoming zero. Receipt rows are preferred, with the existing unit receipt total used as a labelled fallback when no receipt rows are available. Interest remains zero.
+
 ## Approval gates still open
 
 - Corporate letterhead/logo asset and exact typography.

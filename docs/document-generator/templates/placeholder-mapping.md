@@ -1,4 +1,4 @@
-# Placeholder mapping — source-faithful template contract v1
+# Placeholder mapping — source-faithful development contract v2
 
 The visible wording in the demand letter and Reminder 1 is retained from the supplied examples. Only variable values are replaced. The final reminder wording is recovered from the supplied legacy `.doc`. Payment-receipt document generation is intentionally excluded.
 
@@ -28,26 +28,28 @@ The visible wording in the demand letter and Reminder 1 is retained from the sup
 |---|---|
 | `{{due_pct}}` | Cumulative percentage due at the selected milestone |
 | `{{demand_letter_date}}` | Issued demand-letter date used by reminders |
-| `{{reminder_no}}` | Reminder sequence shown in the source Reminder heading (1, 2, or 3) |
+| `{{reminder_no}}` | Reminder sequence shown as First, Second, or Third |
 | `{{previous_reminder_dates}}` | Issued prior-reminder dates used by the final reminder |
 | `{{payment_days}}` | Reviewed payment period in days |
 | `{{payment_days_words}}` | Words form of the payment period, e.g. Seven |
 | `{{net_amount}}` | Reviewed net demand amount in Indian number format |
 | `{{net_amount_words}}` | Reviewed net demand amount in words, without a duplicated “Rupees”/“Only” where the source wording already supplies it |
 
-The source demand table contains four milestone rows and four adjustment/total rows. Its fixed-row placeholders preserve that exact table layout:
+The source demand table contains four milestone rows and four adjustment/total rows. Template v2 preserves that layout while filling the milestone descriptions from the selected payment plan:
 
-| Row | Percentage | Base demand | SGST | CGST | Total |
-|---|---|---|---|---|---|
-| Milestone 1 | `{{r1_pct}}` | `{{r1_demand}}` | `{{r1_sgst}}` | `{{r1_cgst}}` | `{{r1_total}}` |
-| Milestone 2 | `{{r2_pct}}` | `{{r2_demand}}` | `{{r2_sgst}}` | `{{r2_cgst}}` | `{{r2_total}}` |
-| Milestone 3 | `{{r3_pct}}` | `{{r3_demand}}` | `{{r3_sgst}}` | `{{r3_cgst}}` | `{{r3_total}}` |
-| Milestone 4 | `{{r4_pct}}` | `{{r4_demand}}` | `{{r4_sgst}}` | `{{r4_cgst}}` | `{{r4_total}}` |
-| Total demand | `{{due_pct}}` | `{{gross_demand}}` | `{{gross_sgst}}` | `{{gross_cgst}}` | `{{gross_total}}` |
-| Less received | blank | `{{received_base}}` | `{{received_sgst}}` | `{{received_cgst}}` | `{{received_total}}` |
-| Credit 1 | `{{credit1_pct}}` | `{{credit1_base}}` | `{{credit1_sgst}}` | `{{credit1_cgst}}` | `{{credit1_total}}` |
-| Credit 2 | `{{credit2_pct}}` | `{{credit2_base}}` | `{{credit2_sgst}}` | `{{credit2_cgst}}` | `{{credit2_total}}` |
-| Net demand | `{{due_pct}}` | `{{net_base}}` | `{{net_sgst}}` | `{{net_cgst}}` | `{{net_amount}}` |
+| Row | Particular | Percentage | Base demand | SGST | CGST | Total |
+|---|---|---|---|---|---|---|
+| Milestone 1 | `{{r1_particular}}` | `{{r1_pct}}` | `{{r1_demand}}` | `{{r1_sgst}}` | `{{r1_cgst}}` | `{{r1_total}}` |
+| Milestone 2 | `{{r2_particular}}` | `{{r2_pct}}` | `{{r2_demand}}` | `{{r2_sgst}}` | `{{r2_cgst}}` | `{{r2_total}}` |
+| Milestone 3 | `{{r3_particular}}` | `{{r3_pct}}` | `{{r3_demand}}` | `{{r3_sgst}}` | `{{r3_cgst}}` | `{{r3_total}}` |
+| Milestone 4 | `{{r4_particular}}` | `{{r4_pct}}` | `{{r4_demand}}` | `{{r4_sgst}}` | `{{r4_cgst}}` | `{{r4_total}}` |
+| Total demand | fixed label | `{{due_pct}}` | `{{gross_demand}}` | `{{gross_sgst}}` | `{{gross_cgst}}` | `{{gross_total}}` |
+| Less received | fixed label | blank | `{{received_base}}` | `{{received_sgst}}` | `{{received_cgst}}` | `{{received_total}}` |
+| Credit 1 | fixed label | `{{credit1_pct}}` | `{{credit1_base}}` | `{{credit1_sgst}}` | `{{credit1_cgst}}` | `{{credit1_total}}` |
+| Credit 2 | fixed label | `{{credit2_pct}}` | `{{credit2_base}}` | `{{credit2_sgst}}` | `{{credit2_cgst}}` | `{{credit2_total}}` |
+| Net demand | fixed label | `{{due_pct}}` | `{{net_base}}` | `{{net_sgst}}` | `{{net_cgst}}` | `{{net_amount}}` |
+
+The column and receipt labels use `{{sgst_rate}}`, `{{cgst_rate}}`, and `{{gst_rate}}`. These values are reconciled from the existing unit GST totals rather than hard-coded.
 
 `{{credit1_date}}` and `{{credit2_date}}` replace the two input-credit letter dates shown in the source table. The milestone descriptions and formula labels remain as written in the supplied examples. If another payment plan needs a different number of rows or different wording, it requires a separately approved table variant rather than silently changing this template.
 

@@ -2,7 +2,7 @@ import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import type { DemandDocumentType } from "./types";
 
 const templateFiles: Record<DemandDocumentType,string> = {
-  demand_letter: "demand-letter-template-v1.docx",
+  demand_letter: "demand-letter-template-v2.docx",
   reminder_1: "reminder-1-template-v1.docx",
   reminder_2: "reminder-1-template-v1.docx",
   reminder_3: "reminder-1-template-v1.docx",

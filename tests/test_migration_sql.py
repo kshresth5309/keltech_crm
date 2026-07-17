@@ -6,6 +6,48 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 
 
 class MigrationSqlTests(unittest.TestCase):
+    def test_document_autofill_financial_recovery_is_guarded_labelled_and_non_destructive(self):
+        sql_path = BASE_DIR / "supabase" / "migrations" / "20260716174317_document_autofill_financial_recovery_v2.sql"
+        self.assertTrue(sql_path.exists())
+        normalized = " ".join(sql_path.read_text(encoding="utf-8").lower().split())
+
+        for view in ["document_payment_plan_rows", "document_generator_candidates", "document_generator_context"]:
+            self.assertIn(f"create or replace view public.{view}", normalized)
+            self.assertIn("security_invoker = true", normalized)
+        self.assertIn("raw_evidence", normalized)
+        self.assertIn("derived_unit_basis", normalized)
+        self.assertIn("payment_plan_summary_reconciled", normalized)
+        self.assertIn("imported_demand_ledger_reconciled", normalized)
+        self.assertIn("payment_plan_basis_summary_fallback", normalized)
+        self.assertIn("unit_summary_total_only", normalized)
+        self.assertIn("financial_base_source", normalized)
+        self.assertIn("'status',financial_status", normalized)
+        self.assertIn("when unresolved_count > 0", normalized)
+        self.assertIn("greatest(cumulative_due_after_credit-received_total,0)", normalized)
+        self.assertIn("'interest',0", normalized)
+        self.assertIn("demand-letter-template-v2.docx", normalized)
+        self.assertIn("3aa75c96c609a611a0d9668c9133c408448b8eb617198f403ef288e8211dd305", normalized)
+        self.assertIn("where v.configuration_key='dev_preview_only'", normalized)
+        self.assertIn("'financial_evidence_reconciled_at',now()", normalized)
+        self.assertIn("v.version_status='active' for update", normalized)
+
+        for function in ["get_document_generation_autofill", "create_demand_draft", "save_generated_document_draft"]:
+            signature = f"function public.{function}(jsonb)"
+            self.assertIn("security definer set search_path = ''", normalized)
+            self.assertIn(f"revoke all on {signature} from public, anon, authenticated", normalized)
+            self.assertIn(f"grant execute on {signature} to authenticated", normalized)
+
+        self.assertNotIn("service_role", normalized)
+        for fragment in [
+            "update public.units", "delete from public.units",
+            "update public.customers", "delete from public.customers",
+            "update public.bookings", "delete from public.bookings",
+            "update public.payment_plan_milestones", "delete from public.payment_plan_milestones",
+            "update public.demand_lines", "delete from public.demand_lines",
+            "update public.receipt_lines", "delete from public.receipt_lines",
+        ]:
+            self.assertNotIn(fragment, normalized)
+
     def test_cumulative_demand_calculation_uses_receipt_credit_and_excludes_interest(self):
         sql_path = BASE_DIR / "supabase" / "migrations" / "20260716161112_cumulative_tax_inclusive_demand_calculation.sql"
         self.assertTrue(sql_path.exists())

@@ -162,6 +162,30 @@ def source_letter(source: Path, output: Path, reminder: bool) -> None:
     write_patched_docx(source, output, etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True))
 
 
+def demand_letter_v2(source: Path, output: Path) -> None:
+    """Version the demand table so row descriptions and GST labels can be autofilled."""
+    with zipfile.ZipFile(source) as package:
+        document_xml = package.read("word/document.xml")
+    root = etree.fromstring(document_xml)
+    namespace = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main"}
+    table = root.xpath(".//w:tbl", namespaces=namespace)[0]
+    rows = table.xpath("./w:tr", namespaces=namespace)
+
+    header_cells = rows[0].xpath("./w:tc", namespaces=namespace)
+    xml_replace(header_cells[4], "SGST@6%", "SGST@{{sgst_rate}}%", namespace)
+    xml_replace(header_cells[5], "CGST@6%", "CGST@{{cgst_rate}}%", namespace)
+    for row_index in range(1, 5):
+        cells = rows[row_index].xpath("./w:tc", namespaces=namespace)
+        xml_set_text(cells[1], f"{{{{r{row_index}_particular}}}}", namespace)
+    xml_replace(rows[6], "amount received (5% GST)", "amount received ({{gst_rate}}% GST)", namespace)
+
+    write_patched_docx(
+        source,
+        output,
+        etree.tostring(root, xml_declaration=True, encoding="UTF-8", standalone=True),
+    )
+
+
 def xml_replace(element, old: str, new: str, namespace: dict[str, str]) -> bool:
     nodes = element.xpath(".//w:t", namespaces=namespace)
     text = "".join(node.text or "" for node in nodes)
@@ -268,17 +292,26 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--demand-source", type=Path, default=Path.home() / "Downloads" / "Demand Letter - 90%_K3-504.docx")
     parser.add_argument("--reminder-source", type=Path, default=Path.home() / "Downloads" / "Reminder-1 agnst Demand Letter_90%_K3-504.docx")
+    parser.add_argument("--upgrade-demand-v2-only", action="store_true")
     args = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
+    PUBLIC_OUT.mkdir(parents=True, exist_ok=True)
+    if args.upgrade_demand_v2_only:
+        demand_letter_v2(OUT / "demand-letter-template-v1.docx", OUT / "demand-letter-template-v2.docx")
+        (PUBLIC_OUT / "demand-letter-template-v2.docx").write_bytes(
+            (OUT / "demand-letter-template-v2.docx").read_bytes()
+        )
+        print(f"Built demand-letter-template-v2.docx in {OUT} and {PUBLIC_OUT}")
+        return
     source_letter(args.demand_source, OUT / "demand-letter-template-v1.docx", False)
+    demand_letter_v2(OUT / "demand-letter-template-v1.docx", OUT / "demand-letter-template-v2.docx")
     source_letter(args.reminder_source, OUT / "reminder-1-template-v1.docx", True)
     final_reminder(OUT / "final-reminder-template-v1.docx")
     (OUT / "payment-receipt-template-v1.docx").unlink(missing_ok=True)
-    PUBLIC_OUT.mkdir(parents=True, exist_ok=True)
-    for filename in ("demand-letter-template-v1.docx", "reminder-1-template-v1.docx", "final-reminder-template-v1.docx"):
+    for filename in ("demand-letter-template-v1.docx", "demand-letter-template-v2.docx", "reminder-1-template-v1.docx", "final-reminder-template-v1.docx"):
         (PUBLIC_OUT / filename).write_bytes((OUT / filename).read_bytes())
     (PUBLIC_OUT / "payment-receipt-template-v1.docx").unlink(missing_ok=True)
-    print(f"Built three source-faithful letter templates in {OUT} and {PUBLIC_OUT}")
+    print(f"Built source-faithful letter templates in {OUT} and {PUBLIC_OUT}")
 
 
 if __name__ == "__main__":

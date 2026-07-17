@@ -11,7 +11,7 @@ declare const process: { cwd(): string };
 
 describe("draft DOCX merge",()=>{
   it("replaces every placeholder while preserving the source letter wording",()=>{
-    const template=readFileSync(resolve(process.cwd(),"public/document-templates/demand-letter-template-v1.docx"));
+    const template=readFileSync(resolve(process.cwd(),"public/document-templates/demand-letter-template-v2.docx"));
     const files=unzipSync(template);
     const allXml=Object.entries(files).filter(([name])=>name.endsWith(".xml")).map(([,bytes])=>strFromU8(bytes)).join("\n");
     const keys=[...allXml.matchAll(/\{\{([a-zA-Z0-9_]+)\}\}/g)].map((match)=>match[1]);
@@ -21,6 +21,9 @@ describe("draft DOCX merge",()=>{
     expect(documentXml).not.toContain("{{");
     expect(documentXml).toContain("TEST CUSTOMER");
     expect(documentXml).toContain("This letter &amp; mail is in reference to your booking of flat in our project");
+    expect(keys).toContain("r1_particular");
+    expect(keys).toContain("sgst_rate");
+    expect(keys).toContain("cgst_rate");
   });
 
   it("escapes XML special characters in editable form values",()=>{
