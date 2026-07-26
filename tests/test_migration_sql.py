@@ -50,7 +50,7 @@ class MigrationSqlTests(unittest.TestCase):
 
     def test_management_reporting_upgrade_is_reconciled_role_scoped_and_read_only(self):
         sql_path = BASE_DIR / "migrations" / "024_management_reporting_upgrade.sql"
-        mirror_path = BASE_DIR / "supabase" / "migrations" / "20260726173000_management_reporting_upgrade.sql"
+        mirror_path = BASE_DIR / "supabase" / "migrations" / "20260726115358_management_reporting_upgrade.sql"
         self.assertTrue(sql_path.exists())
         self.assertEqual(sql_path.read_text(encoding="utf-8"), mirror_path.read_text(encoding="utf-8"))
         normalized = " ".join(sql_path.read_text(encoding="utf-8").lower().split())

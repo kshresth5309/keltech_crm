@@ -4,10 +4,10 @@
 
 The upgrade is implemented on `codex/dashboard-reporting-upgrade` in `C:\tmp\keltech-crm-dashboard`. The reporting views are read-only, `security_invoker` views and explicitly require the `admin` or `management` app role. The existing `/dashboard` route and `canViewManagementDashboard` helper already enforce the same roles, so no route, navigation, app-shell, shared role-helper, shared token, or shared CSS change is required.
 
-The migration files were created but were not applied to any database:
+The migration was applied directly to the production `Keltech-crm` Supabase project on 2026-07-26 and recorded as version `20260726115358`. The matching source files are:
 
 - `migrations/024_management_reporting_upgrade.sql`
-- `supabase/migrations/20260726173000_management_reporting_upgrade.sql`
+- `supabase/migrations/20260726115358_management_reporting_upgrade.sql`
 
 ## Metric reconciliation
 
@@ -42,4 +42,5 @@ They still open the relevant operational page safely. Preserving the dashboard c
 - Frontend tests, including reporting reconciliation/filtering tests: 102 passed.
 - TypeScript typecheck: passed.
 - Production build: passed.
-- No live migration was applied.
+- Production Supabase migration applied and verified with `security_invoker=true` plus authenticated-only grants.
+- Production Netlify build deployed and verified by its generated asset hashes.
