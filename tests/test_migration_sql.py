@@ -48,6 +48,29 @@ class MigrationSqlTests(unittest.TestCase):
         ]:
             self.assertNotIn(fragment, normalized)
 
+    def test_management_reporting_upgrade_is_reconciled_role_scoped_and_read_only(self):
+        sql_path = BASE_DIR / "migrations" / "024_management_reporting_upgrade.sql"
+        mirror_path = BASE_DIR / "supabase" / "migrations" / "20260726173000_management_reporting_upgrade.sql"
+        self.assertTrue(sql_path.exists())
+        self.assertEqual(sql_path.read_text(encoding="utf-8"), mirror_path.read_text(encoding="utf-8"))
+        normalized = " ".join(sql_path.read_text(encoding="utf-8").lower().split())
+
+        for view in [
+            "management_reporting_units",
+            "management_issued_demand_report",
+            "management_receipt_report",
+            "management_construction_report",
+        ]:
+            self.assertIn(f"create or replace view public.{view}", normalized)
+            self.assertIn(f"grant select on table public.{view} to authenticated", normalized)
+        self.assertGreaterEqual(normalized.count("array['admin', 'management']"), 4)
+        self.assertIn("greatest(coalesce(r.total_received_amount, r.credit_amount, 0), 0)", normalized)
+        self.assertIn("coalesce(l.latest_demand_date, b.booking_date)", normalized)
+        self.assertIn("then 'final_escalation'", normalized)
+        self.assertIn("then 'reminder_due'", normalized)
+        for forbidden in ["insert into ", "update public.", "delete from ", "service_role"]:
+            self.assertNotIn(forbidden, normalized)
+
     def test_cumulative_demand_calculation_uses_receipt_credit_and_excludes_interest(self):
         sql_path = BASE_DIR / "supabase" / "migrations" / "20260716161112_cumulative_tax_inclusive_demand_calculation.sql"
         self.assertTrue(sql_path.exists())
