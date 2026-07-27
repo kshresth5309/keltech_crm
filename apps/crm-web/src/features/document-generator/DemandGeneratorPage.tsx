@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { ArrowLeft, Calculator, CheckCircle2, FileDown, FileWarning, Landmark, Save, ShieldAlert, UserRound } from "lucide-react";
+import { ArrowLeft, Calculator, CheckCircle2, FileDown, FileWarning, Landmark, PencilLine, Save, ShieldAlert, UserRound } from "lucide-react";
 import { Link, useNavigate, useOutletContext, useSearchParams } from "react-router-dom";
 import type { AppProfile } from "../auth/profile";
 import { canEditDemandDocuments, roleLabel } from "../../lib/roles";
@@ -101,6 +101,7 @@ export function DemandGeneratorPage() {
     <div className="generator-steps" aria-label="Demand generation steps"><span className="active"><b>1</b> Check calculation</span><span><b>2</b> Edit letter</span><span><b>3</b> Choose bank and generate</span></div>
     {autofill.isLoading||context.isLoading||(documentId&&docQuery.isLoading)?<div className="loading-block">Loading source evidence and calculating the demand...</div>:autofill.error||context.error||docQuery.error?<div className="form-error">{autofill.error?.message??context.error?.message??docQuery.error?.message}</div>:!row||!autofill.data?<div className="form-error">This demand or reminder source is no longer available to your role.</div>:
       <div className="demand-generator-grid"><div className="demand-editor-column">
+        <div className="editable-fields-key"><PencilLine aria-hidden="true" size={16}/><span><strong>Editable fields</strong> have a blue background and border.</span></div>
         {repaired?<section className="autofill-repair-notice"><CheckCircle2 size={18}/><div><strong>Incorrect zero values were replaced from source evidence.</strong><span>Save or generate to record the corrected values as a new audited document version.</span></div></section>:null}
         <section className="card-panel generator-section"><div className="generator-section-heading"><span className="step-icon"><Calculator size={18}/></span><div><span className="eyebrow">Step 1</span><h2>Check the source and calculation</h2><p>These values come from preserved payment-plan, unit, GST, and receipt evidence.</p></div><span className={`document-state-chip ${financial?.status==="blocked"?"blocked":"eligible"}`}>{financial?.status?.replaceAll("_"," ")}</span></div>
           <div className="source-context-grid"><span>Unit<strong>{row.unit_id}</strong></span><span>Construction milestone<strong>{row.milestone_label}</strong></span><span>Payment-plan milestone<strong>{compactText(row.payment_plan_milestone_raw)}</strong></span><span>Completed<strong>{formatDate(row.construction_completed_at?.slice(0,10))}</strong></span></div>
