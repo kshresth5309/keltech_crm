@@ -45,6 +45,31 @@ class MigrationSqlTests(unittest.TestCase):
             "update public.generated_document_versions", "delete from public.generated_document_versions",
         ]:
             self.assertNotIn(forbidden, normalized)
+    def test_admin_permissions_module_is_guarded_audited_and_admin_only(self):
+        sql_path = BASE_DIR / "supabase" / "migrations" / "20260726113645_admin_permissions_module.sql"
+        self.assertTrue(sql_path.exists())
+        normalized = " ".join(sql_path.read_text(encoding="utf-8").lower().split())
+
+        for table in ["app_role_capabilities", "admin_access_change_log"]:
+            self.assertIn(f"create table public.{table}", normalized)
+            self.assertIn(f"alter table public.{table} enable row level security", normalized)
+        for view in ["admin_user_directory", "admin_capability_matrix", "admin_user_audit_history"]:
+            self.assertIn(f"create or replace view public.{view}", normalized)
+            self.assertIn("security_invoker = true", normalized)
+        for function in ["admin_validate_user_invitation", "admin_register_invited_user", "admin_update_user_access"]:
+            signature = f"function public.{function}(jsonb)"
+            self.assertIn(f"revoke all on {signature} from public, anon, authenticated", normalized)
+            self.assertIn(f"grant execute on {signature} to authenticated", normalized)
+
+        self.assertIn("acting_user uuid := crm_private.require_admin_actor()", normalized)
+        self.assertIn("auth.uid()", normalized)
+        self.assertIn("final active admin cannot be disabled", normalized)
+        self.assertIn("confirmation must match the user email", normalized)
+        self.assertIn("length(trim(reason)) < 10", normalized)
+        self.assertIn("pg_advisory_xact_lock", normalized)
+        self.assertIn("revoke insert, update, delete on table public.app_profiles from authenticated", normalized)
+        self.assertNotIn("user_metadata", normalized)
+        self.assertNotIn("service_role", normalized)
 
     def test_document_autofill_financial_recovery_is_guarded_labelled_and_non_destructive(self):
         sql_path = BASE_DIR / "supabase" / "migrations" / "20260716174317_document_autofill_financial_recovery_v2.sql"

@@ -20,10 +20,19 @@ import {
   canViewDocumentGenerator,
   canEditDemandDocuments,
   canReviewDemandDocuments,
+  canManageUsers,
   roleLabel,
 } from "./roles";
 
 describe("role helpers", () => {
+  it("keeps user management admin-only for every role and inactive users", () => {
+    expect(canManageUsers("admin")).toBe(true);
+    for (const role of ["management", "crm_staff", "accounts", "legal", "construction_head"] as const) {
+      expect(canManageUsers(role)).toBe(false);
+    }
+    expect(canManageUsers(null)).toBe(false);
+  });
+
   it("allows only privileged roles to read full PII", () => {
     expect(canViewPii("admin")).toBe(true);
     expect(canViewPii("management")).toBe(true);

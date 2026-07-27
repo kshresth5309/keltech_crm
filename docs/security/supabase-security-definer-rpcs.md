@@ -34,6 +34,23 @@ Collection:
 - `public.complete_collection_follow_up(jsonb)`
 - `public.cancel_collection_follow_up(jsonb)`
 
+Admin and permissions:
+
+- `public.admin_validate_user_invitation(jsonb)`
+- `public.admin_register_invited_user(jsonb)`
+- `public.admin_update_user_access(jsonb)`
+
+Admin RPCs additionally require an active `admin` profile, derive the actor from
+`auth.uid()`, require an audited reason, and require exact email confirmation for
+role or activation changes. Direct browser writes to `app_profiles` are revoked.
+The final-active-admin check is serialized with a transaction advisory lock.
+
+Auth invitations are the one privileged Auth operation. The
+`admin-invite-user` Edge Function verifies the caller session, runs the guarded
+admin validation RPC, and then calls Supabase Auth with a server-only secret key.
+The secret is never passed to or bundled in the browser. Authorization does not
+use `user_metadata`; invitation metadata is display-only.
+
 ## Guard Pattern
 
 Each public RPC must:
@@ -44,6 +61,7 @@ Each public RPC must:
 - Write only operational tables.
 - Preserve imported source rows.
 - Record version history, cancellation/completion state, or audit trail as applicable.
+- Derive the actor from `auth.uid()` and reject any client-supplied actor field.
 
 Important private helpers:
 

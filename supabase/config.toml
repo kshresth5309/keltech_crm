@@ -382,6 +382,11 @@ inspector_port = 8083
 # The Deno major version to use.
 deno_version = 2
 
+[functions.admin-invite-user]
+# Authentication is verified in the function with auth.getUser(), then database
+# authorization is enforced by admin-only RPCs using the caller JWT/auth.uid().
+verify_jwt = false
+
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
