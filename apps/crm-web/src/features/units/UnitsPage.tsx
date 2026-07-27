@@ -251,7 +251,7 @@ function Select({
     <label className="filter-field">
       <span>{label}</span>
       <select value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="all">All {label}s</option>
+        <option value="all">{allOptionLabel(label)}</option>
         {options.map((option) => (
           <option key={option} value={option}>
             {option.replace(/_/g, " ")}
@@ -260,6 +260,14 @@ function Select({
       </select>
     </label>
   );
+}
+
+function allOptionLabel(label: string) {
+  if (label === "Status") return "All Statuses";
+  if (label === "Lender / branch") return "All Lenders / branches";
+  if (label === "Funding type") return "All Funding types";
+  if (label === "Unit type") return "All Unit types";
+  return `All ${label}s`;
 }
 
 function SummaryStat({ label, value }: { label: string; value: string }) {
