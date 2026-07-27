@@ -51,6 +51,7 @@ export function AppShell() {
   const profile = useAppProfile(session?.user.id);
   const location = useLocation();
   const [navigationOpen, setNavigationOpen] = useState(false);
+  const buildSha = __BUILD_SHA__ === "untracked" ? "untracked build" : `build ${__BUILD_SHA__.slice(0, 7)}`;
 
   useEffect(() => setNavigationOpen(false), [location.pathname, location.search]);
 
@@ -115,6 +116,7 @@ export function AppShell() {
             <span className="footer-label">Signed in</span>
             <strong>{activeProfile.display_name || session?.user.email}</strong>
             <span>{roleLabel(activeProfile.role)}</span>
+            <span className="footer-build" title={__BUILD_SHA__}>{buildSha} · {__BUILD_CONTEXT__}</span>
           </div>
           <button type="button" className="icon-button dark" title="Sign out" onClick={signOut}>
             <LogOut size={17} />

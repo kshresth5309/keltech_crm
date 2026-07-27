@@ -2,6 +2,19 @@
   command = "pnpm run build"
   publish = "dist"
 
+[build.environment]
+  NODE_VERSION = "22"
+  PNPM_VERSION = "11.7.0"
+
+[context.production]
+  command = "pnpm run build"
+
+[context.deploy-preview]
+  command = "pnpm run build"
+
+[context.branch-deploy]
+  command = "pnpm run build"
+
 [[redirects]]
   from = "/*"
   to = "/index.html"

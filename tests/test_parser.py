@@ -3,6 +3,7 @@ from pathlib import Path
 
 from openpyxl import Workbook
 
+from keltech_importer.constants import LEDGER_FILES
 from keltech_importer.parser import extract_unit_ledger
 from keltech_importer.parser import parse_project
 
@@ -13,6 +14,8 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 class ParserTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if not all((BASE_DIR / config.filename).exists() for config in LEDGER_FILES):
+            raise unittest.SkipTest("Private source workbooks are not available in this environment")
         cls.project = parse_project(BASE_DIR)
 
     def test_summary_and_ledger_coverage(self):
