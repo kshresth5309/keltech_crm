@@ -31,6 +31,11 @@ jobs:
   web:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      VITE_SUPABASE_URL: https://example.supabase.co
+      VITE_SUPABASE_ANON_KEY: ci-placeholder-anon-key
+      VITE_BUILD_SHA: ${{ github.sha }}
+      VITE_BUILD_CONTEXT: ci
     defaults:
       run:
         working-directory: apps/crm-web
@@ -50,3 +55,5 @@ jobs:
         run: pnpm run typecheck
       - name: Build production application
         run: pnpm run build
+      - name: Verify complete application bundle
+        run: pnpm run verify:build
