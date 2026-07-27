@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { aggregate, attentionUnits, buildStaffWorkload, EMPTY_FILTERS, filterReportingData } from "./reportingModel";
-import type { IssuedDemandReportRow, ReceiptReportRow, ReportingUnitRow } from "./types";
+import { aggregate, attentionUnits, buildConstructionHeatmap, buildManagementExceptions, buildReceiptTrend, buildStaffWorkload, buildTowerRisk, EMPTY_FILTERS, filterReportingData } from "./reportingModel";
+import type { ConstructionReportRow, IssuedDemandReportRow, ReceiptReportRow, ReportingUnitRow } from "./types";
 
 const unit = (overrides: Partial<ReportingUnitRow> = {}): ReportingUnitRow => ({
   unit_id: "K1-101", tower: "K1", floor_raw: "1", current_status_raw: "Booked", status_bucket: "booked",
@@ -28,5 +28,20 @@ describe("management reporting model", () => {
     expect(aggregate(rows, (row) => row.ageing_band, (row) => Number(row.pending_amount))[0]).toMatchObject({ amount: 350, count: 2 });
     expect(attentionUnits(rows)).toHaveLength(2);
     expect(buildStaffWorkload(rows, [{ id: "staff", name: "Collector" }], "2026-07-15")[0]).toMatchObject({ count: 2, amount: 350, hot: 1, overdueFollowUps: 1, promises: 1, missedPromises: 1 });
+  });
+
+  it("builds bounded trend, tower-risk, heatmap, and prioritized exception summaries", () => {
+    const rows = [unit(), unit({ unit_id: "K1-102", pending_amount: 250, promised_date: "2026-07-01", age_days: 120, ageing_band: "91_plus" })];
+    const receipts = [{ receipt_month: "2026-06-01", received_amount: 80 }, { receipt_month: "2026-07-01", received_amount: 120 }] as ReceiptReportRow[];
+    expect(buildReceiptTrend(receipts, 3, new Date("2026-07-15"))).toEqual([
+      expect.objectContaining({ key: "2026-05", amount: 0 }),
+      expect.objectContaining({ key: "2026-06", amount: 80 }),
+      expect.objectContaining({ key: "2026-07", amount: 120 }),
+    ]);
+    expect(buildTowerRisk(rows, "2026-07-15")[0]).toMatchObject({ tower: "K1", amount: 350, units: 2, missedPromises: 1 });
+    const construction = [{ tower: "K1", milestone_id: "m1", milestone_label: "Foundation", display_order: 1, eligible_unit_count: 10, completed_unit_count: 7 }] as ConstructionReportRow[];
+    expect(buildConstructionHeatmap(construction).rows[0].cells[0]).toMatchObject({ eligible: 10, completed: 7, percent: 70 });
+    const demands = [{ unit_id: "K1-101", demand_stage: "final_escalation" }] as IssuedDemandReportRow[];
+    expect(buildManagementExceptions(rows, demands, "2026-07-15")[0]).toMatchObject({ unit_id: "K1-101", reason: "Final escalation" });
   });
 });

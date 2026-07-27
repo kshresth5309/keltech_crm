@@ -21,6 +21,7 @@ import type {
   UnitFieldEditPayload,
   UnitRow,
 } from "./types";
+import { attachUnitSearchMetadata, fetchUnitSearchMetadata } from "./searchMetadata";
 
 export type UnitDetailData = {
   booking: BookingRow | null;
@@ -41,18 +42,22 @@ export type UnitDetailData = {
   constructionTriggers: CollectionConstructionTriggerRow[];
 };
 
-export function useUnits() {
+export function useUnits(role: AppRole | null | undefined) {
   return useQuery({
-    queryKey: ["units"],
+    queryKey: ["units", role],
+    enabled: Boolean(role),
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("effective_units")
-        .select("*")
-        .order("tower", { ascending: true })
-        .order("unit_id", { ascending: true });
+      const [{ data, error }, metadata] = await Promise.all([
+        supabase
+          .from("effective_units")
+          .select("*")
+          .order("tower", { ascending: true })
+          .order("unit_id", { ascending: true }),
+        fetchUnitSearchMetadata(role),
+      ]);
 
       if (error) throw error;
-      return (data ?? []) as UnitRow[];
+      return attachUnitSearchMetadata((data ?? []) as UnitRow[], metadata) as UnitRow[];
     },
   });
 }

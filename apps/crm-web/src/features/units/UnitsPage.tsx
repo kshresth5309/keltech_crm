@@ -1,14 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Filter, Menu, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Download, Filter, Search } from "lucide-react";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { LoadingState } from "../../components/ui/LoadingState";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { ViewToolbar } from "../../components/ui/ViewToolbar";
 import type { AppProfile } from "../auth/profile";
 import { formatCurrency } from "../../lib/format";
-import { filterUnits, paginateUnits, uniqueSorted, type PageSize } from "./filtering";
+import { filterUnits, fundingDetails, paginateUnits, sortUnits, uniqueSorted, unitTypeFilterValue, type PageSize } from "./filtering";
 import { pageCountForSize, pageSizeLabel } from "./ledger";
 import { useUnits } from "./api";
 import { UnitDetail } from "./UnitDetail";
 import { UnitTable } from "./UnitTable";
-import type { UnitFilters, UnitRow } from "./types";
+import type { UnitFilters, UnitRow, UnitSort } from "./types";
 
 type ShellContext = {
   profile: AppProfile;
@@ -21,18 +25,23 @@ export function UnitsPage() {
   const [searchParams] = useSearchParams();
   const requestedUnitId = searchParams.get("unit");
   const appliedRequestedUnitId = useRef<string | null>(null);
-  const units = useUnits();
+  const units = useUnits(profile.role);
   const [filters, setFilters] = useState<UnitFilters>({
     search: "",
     tower: "all",
     status: "all",
     floor: "all",
+    funding: "all",
+    fundingDetail: "all",
+    unitType: "all",
+    balanceBand: "all",
   });
+  const [sort, setSort] = useState<UnitSort>("unit_asc");
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<PageSize>(25);
 
-  const filteredUnits = useMemo(() => filterUnits(units.data ?? [], filters), [units.data, filters]);
+  const filteredUnits = useMemo(() => sortUnits(filterUnits(units.data ?? [], filters), sort), [units.data, filters, sort]);
   const pageCount = pageCountForSize(filteredUnits.length, pageSize);
   const activePage = pageSize === "all" ? 1 : Math.min(Math.max(1, page), pageCount);
   const pagedUnits = useMemo(() => paginateUnits(filteredUnits, activePage, pageSize), [filteredUnits, activePage, pageSize]);
@@ -46,7 +55,7 @@ export function UnitsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [filters, pageSize]);
+  }, [filters, pageSize, sort]);
 
   useEffect(() => {
     const nextSelectedUnitId = visibleSelectedUnit?.unit_id ?? null;
@@ -68,58 +77,91 @@ export function UnitsPage() {
   const towers = uniqueSorted((units.data ?? []).map((unit) => unit.tower));
   const statuses = uniqueSorted((units.data ?? []).map((unit) => unit.status_bucket));
   const floors = uniqueSorted((units.data ?? []).map((unit) => unit.floor_raw));
+  const fundings = uniqueSorted((units.data ?? []).map((unit) => unit.funding_bucket ?? unit.funding_raw));
+  const fundingDetailOptions = uniqueSorted(
+    (units.data ?? [])
+      .filter((unit) => filters.funding === "all" || (unit.funding_bucket ?? unit.funding_raw) === filters.funding)
+      .flatMap(fundingDetails),
+  );
+  const unitTypes = uniqueSorted((units.data ?? []).map((unit) => unitTypeFilterValue(unit.unit_type_raw)));
 
   return (
-    <main className="workspace">
-      <header className="topbar">
-        <button type="button" className="icon-button" title="Navigation">
-          <Menu size={18} />
-        </button>
-        <div className="global-search">
-          <Search size={17} />
-          <input
-            placeholder="Search by unit ID, tower, status, funding, or broker"
-            value={filters.search}
-            onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))}
-          />
-        </div>
-        <div className="batch-pill">
-          <span>Imported</span>
-          <strong>{units.data?.[0]?.import_batch_id?.slice(0, 8) ?? "—"}</strong>
-        </div>
-      </header>
-
+    <main className="workspace units-page">
       <section className="dashboard">
         <div className="unit-list-pane">
-          <div className="page-heading">
-            <div>
-              <h1>Units</h1>
-              <p>
-                {filteredUnits.length} of {units.data?.length ?? 0} units · balance{" "}
-                {formatCurrency(stats.balance)}
-              </p>
-            </div>
-            <button type="button" className="secondary-button compact">
-              Export
-            </button>
-          </div>
+          <PageHeader
+            eyebrow="Inventory"
+            title="Units"
+            description={`${filteredUnits.length} of ${units.data?.length ?? 0} units · balance ${formatCurrency(stats.balance)}`}
+            actions={(
+              <button type="button" className="secondary-button compact">
+                <Download size={15} /> Export
+              </button>
+            )}
+          />
 
-          <div className="filters">
+          <ViewToolbar
+            ariaLabel="Unit view controls"
+            search={(
+              <div className="global-search">
+                <Search size={17} aria-hidden="true" />
+                <input
+                  aria-label="Search units"
+                  placeholder="Search unit, customer, phone, status, funding, lender, or broker"
+                  value={filters.search}
+                  onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))}
+                />
+              </div>
+            )}
+            actions={(
+              <div className="batch-pill" aria-label="Latest import batch">
+                <span>Imported</span>
+                <strong>{units.data?.[0]?.import_batch_id?.slice(0, 8) ?? "—"}</strong>
+              </div>
+            )}
+            filters={(
+
+          <div className="filters units-filters">
+            <Filter size={15} aria-hidden="true" />
             <Select label="Tower" value={filters.tower} onChange={(tower) => setFilters((current) => ({ ...current, tower }))} options={towers} />
             <Select label="Status" value={filters.status} onChange={(status) => setFilters((current) => ({ ...current, status }))} options={statuses} />
             <Select label="Floor" value={filters.floor} onChange={(floor) => setFilters((current) => ({ ...current, floor }))} options={floors} />
-            <button type="button" className="secondary-button compact">
-              <Filter size={15} />
-              More
-            </button>
+            <Select label="Funding type" value={filters.funding} onChange={(funding) => setFilters((current) => ({ ...current, funding }))} options={fundings} />
+            <Select label="Lender / branch" value={filters.fundingDetail} onChange={(fundingDetail) => setFilters((current) => ({ ...current, fundingDetail }))} options={fundingDetailOptions} />
+            <Select label="Unit type" value={filters.unitType} onChange={(unitType) => setFilters((current) => ({ ...current, unitType }))} options={unitTypes} />
+            <label className="filter-field">
+              <span>Balance</span>
+              <select value={filters.balanceBand} onChange={(event) => setFilters((current) => ({ ...current, balanceBand: event.target.value as UnitFilters["balanceBand"] }))}>
+                <option value="all">All balances</option>
+                <option value="positive">Positive balance</option>
+                <option value="negative">Negative balance</option>
+                <option value="zeroOrBlank">Zero or blank</option>
+              </select>
+            </label>
+            <label className="filter-field">
+              <span>Sort</span>
+              <select value={sort} onChange={(event) => setSort(event.target.value as UnitSort)}>
+                <option value="unit_asc">Unit A-Z</option>
+                <option value="balance_desc">Highest balance</option>
+                <option value="balance_asc">Lowest balance</option>
+                <option value="status_asc">Status</option>
+                <option value="funding_asc">Funding</option>
+                <option value="customer_asc">Customer name</option>
+              </select>
+            </label>
             <button
               type="button"
               className="text-button"
-              onClick={() => setFilters({ search: "", tower: "all", status: "all", floor: "all" })}
+              onClick={() => {
+                setFilters({ search: "", tower: "all", status: "all", floor: "all", funding: "all", fundingDetail: "all", unitType: "all", balanceBand: "all" });
+                setSort("unit_asc");
+              }}
             >
               Reset
             </button>
           </div>
+            )}
+            summary={(
 
           <div className="summary-strip">
             <SummaryStat label="Total" value={String(units.data?.length ?? 0)} />
@@ -128,11 +170,15 @@ export function UnitsPage() {
             <SummaryStat label="Review" value={String(stats.review)} />
             <SummaryStat label="Legal/Cancelled" value={String(stats.legal)} />
           </div>
+            )}
+          />
 
           {units.isLoading ? (
-            <div className="loading-block">Loading units</div>
+            <LoadingState label="Loading units" />
           ) : units.error ? (
-            <div className="form-error">{units.error.message}</div>
+            <div className="form-error" role="alert">{units.error.message}</div>
+          ) : !pagedUnits.length ? (
+            <EmptyState title="No units match this view" description="Adjust the filters or reset the view to see the unit inventory." compact />
           ) : (
             <>
               <UnitTable
@@ -205,7 +251,7 @@ function Select({
     <label className="filter-field">
       <span>{label}</span>
       <select value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="all">All {label}s</option>
+        <option value="all">{allOptionLabel(label)}</option>
         {options.map((option) => (
           <option key={option} value={option}>
             {option.replace(/_/g, " ")}
@@ -214,6 +260,14 @@ function Select({
       </select>
     </label>
   );
+}
+
+function allOptionLabel(label: string) {
+  if (label === "Status") return "All Statuses";
+  if (label === "Lender / branch") return "All Lenders / branches";
+  if (label === "Funding type") return "All Funding types";
+  if (label === "Unit type") return "All Unit types";
+  return `All ${label}s`;
 }
 
 function SummaryStat({ label, value }: { label: string; value: string }) {

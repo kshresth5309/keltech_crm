@@ -1,48 +1,48 @@
 import { useQuery } from "@tanstack/react-query";
-import { supabase } from "../../lib/supabase";
 import type { AppRole } from "../../lib/roles";
+import { supabase } from "../../lib/supabase";
 import { useUnitDetail, type UnitDetailData } from "../units/api";
-import type {
-  LedgerDemandRow,
-  LedgerPaymentPlanRow,
-  LedgerReceiptRow,
-  LedgerTab,
-  LedgerUnitSummary,
-} from "./types";
+import { attachUnitSearchMetadata, fetchUnitSearchMetadata } from "../units/searchMetadata";
+import type { LedgerRow, LedgerTab, LedgerUnitSummary } from "./types";
 
-export function useLedgerSummaries() {
+export function useLedgerSummaries(role: AppRole | null | undefined) {
   return useQuery({
-    queryKey: ["ledger", "summary"],
+    queryKey: ["ledger", "summary", role],
+    enabled: Boolean(role),
     queryFn: async () => {
-      const { data, error } = await supabase
-        .from("ledger_unit_summaries")
-        .select("*")
-        .order("tower", { ascending: true })
-        .order("unit_id", { ascending: true });
+      const [{ data, error }, metadata] = await Promise.all([
+        supabase
+          .from("ledger_unit_summaries")
+          .select("*")
+          .order("tower", { ascending: true })
+          .order("unit_id", { ascending: true }),
+        fetchUnitSearchMetadata(role),
+      ]);
 
       if (error) throw error;
-      return (data ?? []) as LedgerUnitSummary[];
+      return attachUnitSearchMetadata((data ?? []) as LedgerUnitSummary[], metadata) as LedgerUnitSummary[];
     },
   });
 }
 
-export function useLedgerRows(tab: LedgerTab) {
+export function useLedgerRows(tab: LedgerTab, role: AppRole | null | undefined) {
   return useQuery({
-    queryKey: ["ledger", tab],
-    enabled: tab !== "summary",
+    queryKey: ["ledger", tab, role],
+    enabled: tab !== "summary" && Boolean(role),
     queryFn: async () => {
       const table = tableForTab(tab);
-      const { data, error } = await supabase
-        .from(table)
-        .select("*")
-        .order("tower", { ascending: true })
-        .order("unit_id", { ascending: true })
-        .order("sequence_no", { ascending: true });
+      const [{ data, error }, metadata] = await Promise.all([
+        supabase
+          .from(table)
+          .select("*")
+          .order("tower", { ascending: true })
+          .order("unit_id", { ascending: true })
+          .order("sequence_no", { ascending: true }),
+        fetchUnitSearchMetadata(role),
+      ]);
 
       if (error) throw error;
-      if (tab === "demands") return (data ?? []) as LedgerDemandRow[];
-      if (tab === "receipts") return (data ?? []) as LedgerReceiptRow[];
-      return (data ?? []) as LedgerPaymentPlanRow[];
+      return attachUnitSearchMetadata((data ?? []) as LedgerRow[], metadata) as LedgerRow[];
     },
   });
 }

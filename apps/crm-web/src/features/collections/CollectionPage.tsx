@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext, useSearchParams } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Filter, Menu, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Filter, Search } from "lucide-react";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { LoadingState } from "../../components/ui/LoadingState";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { ViewToolbar } from "../../components/ui/ViewToolbar";
 import type { AppProfile } from "../auth/profile";
 import { canViewAllCollections, canViewCollections, type AppRole } from "../../lib/roles";
 import { formatCurrency } from "../../lib/format";
@@ -10,7 +14,7 @@ import { CollectionUnitPanel } from "./CollectionUnitPanel";
 import { CollectionWorklistTable } from "./CollectionWorklistTable";
 import { collectionPendingAmount, filterCollectionRows, sortCollectionRows } from "./filtering";
 import { useCollectionAssignableUsers, useCollectionWorklist } from "./api";
-import type { CollectionAssignableUser, CollectionFilters, CollectionWorklistRow } from "./types";
+import type { CollectionAssignableUser, CollectionFilters, CollectionSort, CollectionWorklistRow } from "./types";
 
 type ShellContext = {
   profile: AppProfile;
@@ -22,21 +26,24 @@ export function CollectionPage() {
   const { profile } = useOutletContext<ShellContext>();
   const [searchParams] = useSearchParams();
   const requestedUnitId = searchParams.get("unit");
-  const worklist = useCollectionWorklist();
+  const worklist = useCollectionWorklist(profile.user_id, profile.role);
   const users = useCollectionAssignableUsers();
   const defaultFilters = useMemo(() => createDefaultFilters(profile.role), [profile.role]);
   const canUseAllWork = canViewAllCollections(profile.role);
   const [filters, setFilters] = useState<CollectionFilters>(() => createDefaultFilters(profile.role));
+  const [sort, setSort] = useState<CollectionSort>("smart");
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<PageSize>(50);
+  const [mobilePane, setMobilePane] = useState<"list" | "detail">("list");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const appliedRequestedUnitId = useRef<string | null>(null);
   const now = useMemo(() => new Date(), []);
 
   const allRows = worklist.data ?? [];
   const filteredRows = useMemo(
-    () => sortCollectionRows(filterCollectionRows(allRows, filters, now, profile.user_id), now),
-    [allRows, filters, now, profile.user_id],
+    () => sortCollectionRows(filterCollectionRows(allRows, filters, now, profile.user_id), now, sort),
+    [allRows, filters, now, profile.user_id, sort],
   );
   const pageCount = pageCountForSize(filteredRows.length, pageSize);
   const activePage = pageSize === "all" ? 1 : Math.min(Math.max(1, page), pageCount);
@@ -59,7 +66,7 @@ export function CollectionPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [filters, pageSize]);
+  }, [filters, pageSize, sort]);
 
   useEffect(() => {
     if (!selectedUnitId && filteredRows[0]) setSelectedUnitId(filteredRows[0].unit_id);
@@ -82,8 +89,8 @@ export function CollectionPage() {
 
   if (!canViewCollections(profile.role)) {
     return (
-      <main className="workspace">
-        <div className="loading-block">Your role does not have access to Collections.</div>
+      <main className="workspace normalized-module-page">
+        <EmptyState title="Collections unavailable" description="Your role does not have access to Collections." />
       </main>
     );
   }
@@ -92,6 +99,7 @@ export function CollectionPage() {
   const towers = uniqueSorted(allRows.map((row) => row.tower));
   const statuses = uniqueSorted(allRows.map((row) => row.status_bucket));
   const fundings = uniqueSorted(allRows.map((row) => row.funding_bucket ?? row.funding_raw));
+  const fundingDetails = uniqueSorted(allRows.flatMap((row) => [row.lender_raw, row.loan_branch_raw, row.funding_raw]));
   const userOptions = buildUserOptions(users.data ?? [], allRows);
   const emptyState = collectionEmptyState({
     canUseAllWork,
@@ -100,42 +108,34 @@ export function CollectionPage() {
   });
 
   return (
-    <main className="workspace">
-      <header className="topbar">
-        <button type="button" className="icon-button" title="Navigation">
-          <Menu size={18} />
-        </button>
-        <div className="global-search">
-          <Search size={17} />
-          <input
-            placeholder="Search unit, customer, note, outcome, source, priority, or status"
-            value={filters.search}
-            onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))}
-          />
-        </div>
-      </header>
-
-      <section className="collection-workspace">
+    <main className="workspace normalized-module-page collection-page-normalized">
+      <section className={`collection-workspace${mobilePane === "detail" ? " is-mobile-detail" : ""}`}>
         <div className="collection-main-pane">
-          <div className="page-heading">
-            <div>
-              <h1>Collections</h1>
-              <p>
-                {filteredRows.length} units / pending {formatCurrency(totals.pending)} / construction triggers {totals.constructionTriggers}
-              </p>
-            </div>
-          </div>
+          <PageHeader
+            eyebrow="Receivables"
+            title="Collections"
+            description={`${filteredRows.length} units / pending ${formatCurrency(totals.pending)} / construction triggers ${totals.constructionTriggers}`}
+          />
 
-          <div className="summary-strip">
-            <SummaryStat label="Pending Units" value={String(totals.pendingUnits)} />
-            <SummaryStat label="Pending" value={formatCurrency(totals.pending)} />
-            <SummaryStat label="Hot" value={String(totals.hot)} />
-            <SummaryStat label="Overdue" value={String(totals.overdue)} />
-            <SummaryStat label="Due Today" value={String(totals.today)} />
-            <SummaryStat label="Construction Triggers" value={String(totals.constructionTriggers)} />
-          </div>
-
-          <div className="filters collection-filters">
+          <ViewToolbar
+            ariaLabel="Collections view controls"
+            search={(
+              <div className="global-search">
+                <Search size={17} aria-hidden="true" />
+                <input
+                  aria-label="Search collections"
+                  placeholder="Search unit, customer, phone, lender, note, outcome, priority, or status"
+                  value={filters.search}
+                  onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))}
+                />
+              </div>
+            )}
+            actions={(
+              <button type="button" className="secondary-button compact mobile-filter-toggle" aria-expanded={mobileFiltersOpen} onClick={() => setMobileFiltersOpen((open) => !open)}>
+                <Filter size={15} /> Filters
+              </button>
+            )}
+            filters={<div className={`filters collection-filters module-filter-content${mobileFiltersOpen ? " is-open" : ""}`} data-view-filters="collections">
             <Filter size={15} />
             <label className="filter-field compact-filter">
               <span>Work</span>
@@ -159,7 +159,8 @@ export function CollectionPage() {
             </label>
             <Select label="Tower" value={filters.tower} options={towers} onChange={(tower) => setFilters((current) => ({ ...current, tower }))} />
             <Select label="Status" value={filters.status} options={statuses} onChange={(status) => setFilters((current) => ({ ...current, status }))} />
-            <Select label="Funding" value={filters.funding} options={fundings} onChange={(funding) => setFilters((current) => ({ ...current, funding }))} />
+            <Select label="Funding type" value={filters.funding} options={fundings} onChange={(funding) => setFilters((current) => ({ ...current, funding }))} />
+            <Select label="Lender / branch" value={filters.fundingDetail} options={fundingDetails} onChange={(fundingDetail) => setFilters((current) => ({ ...current, fundingDetail }))} />
             <UserSelect label="Owner" value={filters.ownerUserId} users={userOptions} onChange={(ownerUserId) => setFilters((current) => ({ ...current, ownerUserId }))} />
             <UserSelect label="Assignee" value={filters.assigneeUserId} users={userOptions} onChange={(assigneeUserId) => setFilters((current) => ({ ...current, assigneeUserId }))} />
             <label className="filter-field">
@@ -208,21 +209,51 @@ export function CollectionPage() {
                 <option value="activeOnly">Collection active only</option>
               </select>
             </label>
-            <button type="button" className="text-button" onClick={() => setFilters(defaultFilters)}>
+            <label className="filter-field">
+              <span>Sort</span>
+              <select value={sort} onChange={(event) => setSort(event.target.value as CollectionSort)}>
+                <option value="smart">Smart priority</option>
+                <option value="pending_desc">Highest pending</option>
+                <option value="pending_asc">Lowest pending</option>
+                <option value="balance_desc">Highest balance</option>
+                <option value="balance_asc">Lowest balance</option>
+                <option value="status_asc">Status</option>
+                <option value="customer_asc">Customer name</option>
+                <option value="unit_asc">Unit A-Z</option>
+              </select>
+            </label>
+            <button type="button" className="text-button" onClick={() => { setFilters(defaultFilters); setSort("smart"); }}>
               Reset
             </button>
-          </div>
+            </div>}
+            summary={(
+              <div className="summary-strip">
+                <SummaryStat label="Pending Units" value={String(totals.pendingUnits)} />
+                <SummaryStat label="Pending" value={formatCurrency(totals.pending)} />
+                <SummaryStat label="Hot" value={String(totals.hot)} />
+                <SummaryStat label="Overdue" value={String(totals.overdue)} />
+                <SummaryStat label="Due Today" value={String(totals.today)} />
+                <SummaryStat label="Construction Triggers" value={String(totals.constructionTriggers)} />
+              </div>
+            )}
+          />
 
           {worklist.isLoading ? (
-            <div className="loading-block">Loading collections</div>
+            <LoadingState label="Loading collections" compact />
           ) : worklist.error ? (
-            <div className="form-error">{worklist.error.message}</div>
+            <div className="form-error" role="alert">{worklist.error.message}</div>
+          ) : filteredRows.length === 0 ? (
+            <EmptyState compact title={emptyState.panelTitle} description={emptyState.tableMessage} />
           ) : (
             <CollectionWorklistTable
               rows={pagedRows}
               selectedUnitId={selectedUnit?.unit_id ?? null}
               emptyMessage={emptyState.tableMessage}
-              onSelect={setSelectedUnitId}
+              onSelect={(unitId) => {
+                setSelectedUnitId(unitId);
+                setMobilePane("detail");
+                window.scrollTo({ top: 0 });
+              }}
             />
           )}
 
@@ -267,6 +298,10 @@ export function CollectionPage() {
           currentUserId={profile.user_id}
           emptyTitle={emptyState.panelTitle}
           emptyMessage={emptyState.panelMessage}
+          onBack={() => {
+            setMobilePane("list");
+            window.scrollTo({ top: 0 });
+          }}
         />
       </section>
     </main>
@@ -319,6 +354,7 @@ function createDefaultFilters(role: AppRole | null | undefined): CollectionFilte
     tower: "all",
     status: "all",
     funding: "all",
+    fundingDetail: "all",
     collectionStatus: "all",
     priority: "all",
     followUpBand: "all",
@@ -386,7 +422,7 @@ function Select({
     <label className="filter-field">
       <span>{label}</span>
       <select value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="all">All {label}s</option>
+        <option value="all">{allOptionLabel(label)}</option>
         {options.map((option) => (
           <option key={option} value={option}>
             {option.replace(/_/g, " ")}
@@ -395,6 +431,12 @@ function Select({
       </select>
     </label>
   );
+}
+
+function allOptionLabel(label: string) {
+  if (label === "Status") return "All statuses";
+  if (label === "Lender / branch") return "All lenders / branches";
+  return `All ${label.toLowerCase()}s`;
 }
 
 function SummaryStat({ label, value }: { label: string; value: string }) {

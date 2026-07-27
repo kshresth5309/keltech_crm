@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
-import { ChevronLeft, ChevronRight, Filter, Menu, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, Filter, Search } from "lucide-react";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { LoadingState } from "../../components/ui/LoadingState";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { ViewToolbar } from "../../components/ui/ViewToolbar";
 import type { AppProfile } from "../auth/profile";
 import { formatCurrency } from "../../lib/format";
 import { pageCountForSize, pageSizeLabel, ledgerTotal } from "../units/ledger";
@@ -11,11 +15,12 @@ import {
   filterLedgerSummaries,
   ledgerTabLabel,
   paginateLedgerRows,
+  sortLedgerRows,
 } from "./filtering";
 import { LedgerRowsTable } from "./LedgerRowsTable";
 import { LedgerSummaryTable } from "./LedgerSummaryTable";
 import { LedgerUnitPanel } from "./LedgerUnitPanel";
-import type { LedgerFilters, LedgerRow, LedgerTab, LedgerUnitSummary } from "./types";
+import type { LedgerFilters, LedgerRow, LedgerSort, LedgerTab, LedgerUnitSummary } from "./types";
 
 type ShellContext = {
   profile: AppProfile;
@@ -26,27 +31,31 @@ const pageSizeOptions: PageSize[] = [25, 50, 100, "all"];
 
 export function LedgerPage() {
   const { profile } = useOutletContext<ShellContext>();
-  const summaries = useLedgerSummaries();
+  const summaries = useLedgerSummaries(profile.role);
   const [activeTab, setActiveTab] = useState<LedgerTab>("summary");
-  const activeRows = useLedgerRows(activeTab);
+  const activeRows = useLedgerRows(activeTab, profile.role);
   const [filters, setFilters] = useState<LedgerFilters>({
     search: "",
     tower: "all",
     status: "all",
     funding: "all",
+    fundingDetail: "all",
     balanceBand: "all",
   });
+  const [sort, setSort] = useState<LedgerSort>("unit_asc");
   const [selectedUnitId, setSelectedUnitId] = useState<string | null>(null);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<PageSize>(50);
+  const [mobilePane, setMobilePane] = useState<"list" | "detail">("list");
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   const allSummaries = summaries.data ?? [];
   const filteredSummaries = useMemo(
-    () => filterLedgerSummaries(allSummaries, filters),
-    [allSummaries, filters],
+    () => sortLedgerRows(filterLedgerSummaries(allSummaries, filters), sort),
+    [allSummaries, filters, sort],
   );
   const ledgerRows = (activeRows.data ?? []) as LedgerRow[];
-  const filteredRows = useMemo(() => filterLedgerRows(ledgerRows, filters), [ledgerRows, filters]);
+  const filteredRows = useMemo(() => sortLedgerRows(filterLedgerRows(ledgerRows, filters), sort), [ledgerRows, filters, sort]);
   const activeRowCount = activeTab === "summary" ? filteredSummaries.length : filteredRows.length;
   const pageCount = pageCountForSize(activeRowCount, pageSize);
   const activePage = pageSize === "all" ? 1 : Math.min(Math.max(1, page), pageCount);
@@ -74,7 +83,7 @@ export function LedgerPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [activeTab, filters, pageSize]);
+  }, [activeTab, filters, pageSize, sort]);
 
   useEffect(() => {
     if (!selectedUnitId && filteredSummaries[0]) {
@@ -86,44 +95,37 @@ export function LedgerPage() {
   const towers = uniqueSorted(allSummaries.map((unit) => unit.tower));
   const statuses = uniqueSorted(allSummaries.map((unit) => unit.status_bucket));
   const fundings = uniqueSorted(allSummaries.map((unit) => unit.funding_bucket ?? unit.funding_raw));
+  const fundingDetails = uniqueSorted(allSummaries.flatMap((unit) => [unit.lender_raw, unit.loan_branch_raw, unit.funding_raw]));
 
   return (
-    <main className="workspace">
-      <header className="topbar">
-        <button type="button" className="icon-button" title="Navigation">
-          <Menu size={18} />
-        </button>
-        <div className="global-search">
-          <Search size={17} />
-          <input
-            placeholder="Search unit, receipt, milestone, source, status, or funding"
-            value={filters.search}
-            onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))}
-          />
-        </div>
-      </header>
-
-      <section className="ledger-workspace">
+    <main className="workspace normalized-module-page ledger-page-normalized">
+      <section className={`ledger-workspace${mobilePane === "detail" ? " is-mobile-detail" : ""}`}>
         <div className="ledger-main-pane">
-          <div className="page-heading">
-            <div>
-              <h1>Ledger</h1>
-              <p>
-                {filteredSummaries.length} units / demand {formatCurrency(totals.demand)} / receipts{" "}
-                {formatCurrency(totals.receipts)} / balance {formatCurrency(totals.balance)}
-              </p>
-            </div>
-          </div>
+          <PageHeader
+            eyebrow="Finance"
+            title="Ledger"
+            description={`${filteredSummaries.length} units / demand ${formatCurrency(totals.demand)} / receipts ${formatCurrency(totals.receipts)} / balance ${formatCurrency(totals.balance)}`}
+          />
 
-          <div className="summary-strip">
-            <SummaryStat label="Units" value={String(filteredSummaries.length)} />
-            <SummaryStat label="Demand" value={formatCurrency(totals.demand)} />
-            <SummaryStat label="Receipts" value={formatCurrency(totals.receipts)} />
-            <SummaryStat label="Balance" value={formatCurrency(totals.balance)} />
-            <SummaryStat label="Open Issues" value={String(totals.openIssues)} />
-          </div>
-
-          <div className="filters ledger-filters">
+          <ViewToolbar
+            ariaLabel="Ledger view controls"
+            search={(
+              <div className="global-search">
+                <Search size={17} aria-hidden="true" />
+                <input
+                  aria-label="Search ledger"
+                  placeholder="Search unit, customer, receipt, milestone, lender, status, or funding"
+                  value={filters.search}
+                  onChange={(event) => setFilters((current) => ({ ...current, search: event.target.value }))}
+                />
+              </div>
+            )}
+            actions={(
+              <button type="button" className="secondary-button compact mobile-filter-toggle" aria-expanded={mobileFiltersOpen} onClick={() => setMobileFiltersOpen((open) => !open)}>
+                <Filter size={15} /> Filters
+              </button>
+            )}
+            filters={<div className={`filters ledger-filters module-filter-content${mobileFiltersOpen ? " is-open" : ""}`} data-view-filters="ledger">
             <Filter size={15} />
             <Select
               label="Tower"
@@ -138,10 +140,16 @@ export function LedgerPage() {
               onChange={(status) => setFilters((current) => ({ ...current, status }))}
             />
             <Select
-              label="Funding"
+              label="Funding type"
               value={filters.funding}
               options={fundings}
               onChange={(funding) => setFilters((current) => ({ ...current, funding }))}
+            />
+            <Select
+              label="Lender / branch"
+              value={filters.fundingDetail}
+              options={fundingDetails}
+              onChange={(fundingDetail) => setFilters((current) => ({ ...current, fundingDetail }))}
             />
             <label className="filter-field">
               <span>Balance</span>
@@ -160,22 +168,45 @@ export function LedgerPage() {
                 <option value="zeroOrBlank">Zero or blank balance</option>
               </select>
             </label>
+            <label className="filter-field">
+              <span>Sort</span>
+              <select value={sort} onChange={(event) => setSort(event.target.value as LedgerSort)}>
+                <option value="unit_asc">Unit A-Z</option>
+                <option value="balance_desc">Highest balance</option>
+                <option value="balance_asc">Lowest balance</option>
+                <option value="status_asc">Status</option>
+                <option value="funding_asc">Funding</option>
+                <option value="customer_asc">Customer name</option>
+              </select>
+            </label>
             <button
               type="button"
               className="text-button"
-              onClick={() =>
+              onClick={() => {
                 setFilters({
                   search: "",
                   tower: "all",
                   status: "all",
                   funding: "all",
+                  fundingDetail: "all",
                   balanceBand: "all",
-                })
-              }
+                });
+                setSort("unit_asc");
+              }}
             >
               Reset
             </button>
-          </div>
+            </div>}
+            summary={(
+              <div className="summary-strip">
+                <SummaryStat label="Units" value={String(filteredSummaries.length)} />
+                <SummaryStat label="Demand" value={formatCurrency(totals.demand)} />
+                <SummaryStat label="Receipts" value={formatCurrency(totals.receipts)} />
+                <SummaryStat label="Balance" value={formatCurrency(totals.balance)} />
+                <SummaryStat label="Open Issues" value={String(totals.openIssues)} />
+              </div>
+            )}
+          />
 
           <div className="ledger-tabs" role="tablist" aria-label="Ledger views">
             {tabs.map((tab) => (
@@ -191,23 +222,33 @@ export function LedgerPage() {
           </div>
 
           {summaries.isLoading || (activeTab !== "summary" && activeRows.isLoading) ? (
-            <div className="loading-block">Loading ledger</div>
+            <LoadingState label="Loading ledger" compact />
           ) : summaries.error ? (
-            <div className="form-error">{summaries.error.message}</div>
+            <div className="form-error" role="alert">{summaries.error.message}</div>
           ) : activeTab !== "summary" && activeRows.error ? (
-            <div className="form-error">{activeRows.error.message}</div>
+            <div className="form-error" role="alert">{activeRows.error.message}</div>
+          ) : activeRowCount === 0 ? (
+            <EmptyState compact title="No ledger rows" description="No ledger rows match the current view filters." />
           ) : activeTab === "summary" ? (
             <LedgerSummaryTable
               rows={pagedSummaryRows}
               selectedUnitId={selectedUnit?.unit_id ?? null}
-              onSelect={setSelectedUnitId}
+              onSelect={(unitId) => {
+                setSelectedUnitId(unitId);
+                setMobilePane("detail");
+                window.scrollTo({ top: 0 });
+              }}
             />
           ) : (
             <LedgerRowsTable
               tab={activeTab}
               rows={pagedLedgerRows}
               selectedUnitId={selectedUnit?.unit_id ?? null}
-              onSelectUnit={setSelectedUnitId}
+              onSelectUnit={(unitId) => {
+                setSelectedUnitId(unitId);
+                setMobilePane("detail");
+                window.scrollTo({ top: 0 });
+              }}
             />
           )}
 
@@ -258,7 +299,10 @@ export function LedgerPage() {
           </div>
         </div>
 
-        <LedgerUnitPanel unit={selectedUnit} role={profile.role} />
+        <LedgerUnitPanel unit={selectedUnit} role={profile.role} onBack={() => {
+          setMobilePane("list");
+          window.scrollTo({ top: 0 });
+        }} />
       </section>
     </main>
   );
@@ -279,7 +323,7 @@ function Select({
     <label className="filter-field">
       <span>{label}</span>
       <select value={value} onChange={(event) => onChange(event.target.value)}>
-        <option value="all">All {label}s</option>
+        <option value="all">{allOptionLabel(label)}</option>
         {options.map((option) => (
           <option key={option} value={option}>
             {option.replace(/_/g, " ")}
@@ -288,6 +332,12 @@ function Select({
       </select>
     </label>
   );
+}
+
+function allOptionLabel(label: string) {
+  if (label === "Status") return "All statuses";
+  if (label === "Lender / branch") return "All lenders / branches";
+  return `All ${label.toLowerCase()}s`;
 }
 
 function SummaryStat({ label, value }: { label: string; value: string }) {

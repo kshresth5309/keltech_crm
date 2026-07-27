@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "../../lib/supabase";
+import type { AppRole } from "../../lib/roles";
 import {
   buildCancelCollectionFollowUpPayload,
   buildCancelCollectionInteractionPayload,
@@ -25,12 +26,14 @@ import type {
   CollectionWorklistRow,
 } from "./types";
 import { mergeConstructionTriggers } from "./constructionTriggerModel";
+import { fetchLoanSearchMetadata } from "../units/searchMetadata";
 
-export function useCollectionWorklist() {
+export function useCollectionWorklist(userId: string, role: AppRole | null | undefined) {
   return useQuery({
-    queryKey: ["collections", "worklist"],
+    queryKey: ["collections", "worklist", userId, role],
+    enabled: Boolean(userId && role),
     queryFn: async () => {
-      const [{ data, error }, triggers] = await Promise.all([
+      const [{ data, error }, triggers, loans] = await Promise.all([
         supabase
         .from("collection_worklist")
         .select("*")
@@ -38,10 +41,15 @@ export function useCollectionWorklist() {
         .order("financial_pending_amount", { ascending: false })
         .order("unit_id", { ascending: true }),
         fetchCollectionConstructionTriggers(),
+        fetchLoanSearchMetadata(),
       ]);
 
       if (error) throw error;
-      return mergeConstructionTriggers((data ?? []) as CollectionWorklistRow[], triggers);
+      return mergeConstructionTriggers((data ?? []) as CollectionWorklistRow[], triggers).map((row) => ({
+        ...row,
+        lender_raw: loans.get(row.unit_id)?.lender_raw ?? null,
+        loan_branch_raw: loans.get(row.unit_id)?.loan_branch_raw ?? null,
+      }));
     },
   });
 }

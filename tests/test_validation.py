@@ -1,6 +1,7 @@
 import unittest
 from pathlib import Path
 
+from keltech_importer.constants import LEDGER_FILES
 from keltech_importer.parser import parse_project
 from keltech_importer.validation import validate_project
 
@@ -11,6 +12,8 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 class ValidationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
+        if not all((BASE_DIR / config.filename).exists() for config in LEDGER_FILES):
+            raise unittest.SkipTest("Private source workbooks are not available in this environment")
         cls.project = parse_project(BASE_DIR)
         cls.issues = validate_project(cls.project)
 

@@ -2,20 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Ban, CalendarPlus, Edit3, FileClock, FileSpreadsheet, Pencil, RefreshCw, X } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
 import type { AppProfile } from "../auth/profile";
-import { canManageBookings, canManageReceipts, canViewPii } from "../../lib/roles";
+import { canManageBookings, canViewPii } from "../../lib/roles";
 import { compactText, formatCurrency, formatDate, formatNumber, formatPercent } from "../../lib/format";
 import { cancelOperationalBooking, useRefreshBookingWorkflow } from "../bookings/api";
 import { BookingWorkflowDrawer } from "../bookings/BookingWorkflowDrawer";
 import { createBookingDraftFromOperationalBooking, validateBookingCancelDraft } from "../bookings/bookingWorkflowModel";
 import type { BookingWorkflowDraft } from "../bookings/types";
-import { cancelOperationalReceipt, useRefreshReceiptWorkflow } from "../receipts/api";
-import { ReceiptWorkflowDrawer } from "../receipts/ReceiptWorkflowDrawer";
-import {
-  createEmptyReceiptDraft,
-  createReceiptDraftFromOperationalReceipt,
-  validateReceiptCancelDraft,
-} from "../receipts/receiptWorkflowModel";
-import type { ReceiptWorkflowDraft } from "../receipts/types";
 import { ConstructionUnitVisibility } from "../construction/ConstructionUnitVisibility";
 import { UnitDocumentsSection } from "../documents/UnitDocumentsSection";
 import { UnitHistoryPanel } from "../history/UnitHistoryPanel";
@@ -48,25 +40,15 @@ type UnitDetailProps = {
   profile: AppProfile;
 };
 
-type ReceiptCancelDraftState = {
-  receiptId: string;
-  unitId: string;
-  modeOfPaymentRaw: string | null;
-};
-
 export function UnitDetail({ unit, profile }: UnitDetailProps) {
   const { session } = useAuth();
   const detail = useUnitDetail(unit?.unit_id ?? null, profile.role);
   const refreshBookingWorkflow = useRefreshBookingWorkflow();
-  const refreshReceiptWorkflow = useRefreshReceiptWorkflow();
   const [unitDrawerOpen, setUnitDrawerOpen] = useState(false);
   const [customerDrawerOpen, setCustomerDrawerOpen] = useState(false);
   const [bookingDrawerOpen, setBookingDrawerOpen] = useState(false);
   const [bookingEditDraft, setBookingEditDraft] = useState<BookingWorkflowDraft | null>(null);
   const [bookingCancelOpen, setBookingCancelOpen] = useState(false);
-  const [receiptDrawerOpen, setReceiptDrawerOpen] = useState(false);
-  const [receiptEditDraft, setReceiptEditDraft] = useState<ReceiptWorkflowDraft | null>(null);
-  const [receiptCancelDraft, setReceiptCancelDraft] = useState<ReceiptCancelDraftState | null>(null);
 
   const totals = useMemo(() => {
     const demands = ledgerTotal(detail.data?.demands ?? [], "demand_amount");
@@ -101,7 +83,6 @@ export function UnitDetail({ unit, profile }: UnitDetailProps) {
     detail.data?.bookingHistory.find((booking) => booking.workflow_status === "active") ?? null;
   const canCreateBooking = canManageBookings(profile.role) && Boolean(detail.data) && !detail.data?.booking;
   const canEditOperationalBooking = canManageBookings(profile.role) && Boolean(activeOperationalBooking);
-  const canManageUnitReceipts = canManageReceipts(profile.role) && Boolean(detail.data);
 
   function openCreateBooking() {
     setBookingEditDraft(null);
@@ -160,39 +141,6 @@ export function UnitDetail({ unit, profile }: UnitDetailProps) {
     setBookingCancelOpen(false);
   }
 
-  function openCreateReceipt() {
-    if (!unit) return;
-    setReceiptEditDraft(createEmptyReceiptDraft(unit.unit_id));
-    setReceiptDrawerOpen(true);
-  }
-
-  function openEditReceipt(receipt: OperationalReceiptHistoryRow) {
-    setReceiptEditDraft(
-      createReceiptDraftFromOperationalReceipt({
-        id: receipt.id,
-        unitId: receipt.unit_id,
-        receiptDate: receipt.receipt_date,
-        receiptNoRaw: receipt.receipt_no_raw,
-        modeOfPaymentRaw: receipt.mode_of_payment_raw,
-        debitAmount: receipt.debit_amount,
-        creditAmount: receipt.credit_amount,
-        totalReceivedAmount: receipt.total_received_amount,
-        receiptNote: receipt.receipt_note,
-      }),
-    );
-    setReceiptDrawerOpen(true);
-  }
-
-  async function handleCancelReceipt(cancellationNote: string) {
-    if (!receiptCancelDraft) return;
-    await cancelOperationalReceipt({
-      receiptId: receiptCancelDraft.receiptId,
-      cancellationNote,
-    });
-    await refreshReceiptWorkflow();
-    setReceiptCancelDraft(null);
-  }
-
   return (
     <aside className="detail-panel">
       <header className="detail-header">
@@ -224,12 +172,6 @@ export function UnitDetail({ unit, profile }: UnitDetailProps) {
                 Cancel Booking
               </button>
             </>
-          ) : null}
-          {canManageUnitReceipts ? (
-            <button type="button" className="secondary-button compact" onClick={openCreateReceipt}>
-              <CalendarPlus size={15} />
-              Add Receipt
-            </button>
           ) : null}
           <button type="button" className="secondary-button compact" onClick={() => setUnitDrawerOpen(true)}>
             <Pencil size={15} />
@@ -294,18 +236,7 @@ export function UnitDetail({ unit, profile }: UnitDetailProps) {
               bookings={detail.data?.bookingHistory ?? []}
               paymentPlanVersions={detail.data?.paymentPlanVersionHistory ?? []}
             />
-            <ReceiptHistoryCard
-              receipts={detail.data?.receiptHistory ?? []}
-              canManage={canManageUnitReceipts}
-              onEdit={openEditReceipt}
-              onCancel={(receipt) =>
-                setReceiptCancelDraft({
-                  receiptId: receipt.id,
-                  unitId: receipt.unit_id,
-                  modeOfPaymentRaw: receipt.mode_of_payment_raw,
-                })
-              }
-            />
+            <ReceiptHistoryCard receipts={detail.data?.receiptHistory ?? []} />
           </div>
 
           <ConstructionUnitVisibility
@@ -401,17 +332,6 @@ export function UnitDetail({ unit, profile }: UnitDetailProps) {
             onClose={() => setBookingCancelOpen(false)}
             onSubmit={handleCancelBooking}
           />
-          <ReceiptWorkflowDrawer
-            open={receiptDrawerOpen}
-            unitId={unit.unit_id}
-            initialDraft={receiptEditDraft}
-            onClose={() => setReceiptDrawerOpen(false)}
-          />
-          <ReceiptCancelDrawer
-            draft={receiptCancelDraft}
-            onClose={() => setReceiptCancelDraft(null)}
-            onSubmit={handleCancelReceipt}
-          />
         </>
       ) : null}
     </aside>
@@ -466,17 +386,7 @@ function BookingHistoryCard({
   );
 }
 
-function ReceiptHistoryCard({
-  receipts,
-  canManage,
-  onEdit,
-  onCancel,
-}: {
-  receipts: OperationalReceiptHistoryRow[];
-  canManage: boolean;
-  onEdit: (receipt: OperationalReceiptHistoryRow) => void;
-  onCancel: (receipt: OperationalReceiptHistoryRow) => void;
-}) {
+function ReceiptHistoryCard({ receipts }: { receipts: OperationalReceiptHistoryRow[] }) {
   return (
     <section className="detail-card booking-history-card">
       <div className="section-title-row">
@@ -490,18 +400,6 @@ function ReceiptHistoryCard({
               <div>
                 <strong>{compactText(receipt.mode_of_payment_raw ?? receipt.receipt_no_raw)}</strong>
                 <span>{receipt.workflow_status.replace(/_/g, " ")}</span>
-                {canManage && receipt.workflow_status === "active" ? (
-                  <>
-                    <button type="button" className="text-button" onClick={() => onEdit(receipt)}>
-                      <Pencil size={14} />
-                      Edit
-                    </button>
-                    <button type="button" className="text-button danger-text" onClick={() => onCancel(receipt)}>
-                      <Ban size={14} />
-                      Cancel
-                    </button>
-                  </>
-                ) : null}
               </div>
               <p>
                 {formatDate(receipt.receipt_date)} / Credit {formatCurrency(receipt.credit_amount)} / Debit{" "}
@@ -590,83 +488,6 @@ function BookingCancelDrawer({
           ) : null}
           <button type="submit" className="primary-button danger" disabled={saving}>
             Cancel booking
-          </button>
-        </form>
-      </aside>
-    </div>
-  );
-}
-
-function ReceiptCancelDrawer({
-  draft,
-  onClose,
-  onSubmit,
-}: {
-  draft: ReceiptCancelDraftState | null;
-  onClose: () => void;
-  onSubmit: (cancellationNote: string) => Promise<void>;
-}) {
-  const [cancellationNote, setCancellationNote] = useState("");
-  const [saving, setSaving] = useState(false);
-  const [errors, setErrors] = useState<string[]>([]);
-
-  useEffect(() => {
-    if (draft) {
-      setCancellationNote("");
-      setErrors([]);
-    }
-  }, [draft?.receiptId]);
-
-  if (!draft) return null;
-
-  async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    const validation = validateReceiptCancelDraft(cancellationNote);
-    if (!validation.valid) {
-      setErrors(validation.errors);
-      return;
-    }
-
-    setSaving(true);
-    setErrors([]);
-    try {
-      await onSubmit(cancellationNote);
-      setCancellationNote("");
-    } catch (error) {
-      setErrors([error instanceof Error ? error.message : "Unable to cancel receipt."]);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  return (
-    <div className="drawer-backdrop" role="presentation">
-      <aside className="drawer" aria-label={`Cancel receipt ${draft.unitId}`}>
-        <div className="drawer-header">
-          <h2>Cancel Receipt {draft.unitId}</h2>
-          <button type="button" className="icon-button" onClick={onClose} title="Close">
-            <X size={17} />
-          </button>
-        </div>
-        <form className="drawer-form" onSubmit={handleSubmit}>
-          <p className="muted">{compactText(draft.modeOfPaymentRaw)}</p>
-          <label>
-            <span>Cancellation Note</span>
-            <textarea
-              rows={5}
-              value={cancellationNote}
-              onChange={(event) => setCancellationNote(event.target.value)}
-            />
-          </label>
-          {errors.length ? (
-            <div className="form-error">
-              {errors.map((error) => (
-                <div key={error}>{error}</div>
-              ))}
-            </div>
-          ) : null}
-          <button type="submit" className="primary-button danger" disabled={saving}>
-            Cancel receipt
           </button>
         </form>
       </aside>

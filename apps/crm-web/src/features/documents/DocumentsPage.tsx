@@ -1,18 +1,18 @@
 import { useEffect, useMemo, useState } from "react";
-import { ExternalLink, FileText, History, Pencil, Plus, Search, ShieldCheck, Trash2, X } from "lucide-react";
-import { useOutletContext, useSearchParams } from "react-router-dom";
+import { ExternalLink, FileText, History, Pencil, Plus, Search, ShieldCheck, Trash2 } from "lucide-react";
+import { Link, useOutletContext, useSearchParams } from "react-router-dom";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
+import { DetailDrawer } from "../../components/ui/DetailDrawer";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { LoadingState } from "../../components/ui/LoadingState";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { StatusBadge } from "../../components/ui/StatusBadge";
+import { ViewToolbar } from "../../components/ui/ViewToolbar";
 import type { AppProfile } from "../auth/profile";
-import { canApproveDocumentDeletion, canContributeDocuments, canViewDocuments, roleLabel } from "../../lib/roles";
+import { canApproveDocumentDeletion, canContributeDocuments, canViewDocuments } from "../../lib/roles";
 import { compactText } from "../../lib/format";
 import { useUnits } from "../units/api";
-import {
-  requestDocumentDeletion,
-  reviewDocumentDeletion,
-  useDocumentDeletionQueue,
-  useDocumentHistory,
-  useDocumentWorkspace,
-  useRefreshDocuments,
-} from "./api";
+import { requestDocumentDeletion, reviewDocumentDeletion, useDocumentDeletionQueue, useDocumentHistory, useDocumentWorkspace, useRefreshDocuments } from "./api";
 import { createDocumentDraft, createEmptyDocumentDraft, documentCategoryLabels, documentStatusLabels, matchesUnitSearch } from "./documentModel";
 import { DocumentFormDrawer } from "./DocumentFormDrawer";
 import { documentCategories, type DocumentCategory, type DocumentDraft, type UnitDocumentRow } from "./types";
@@ -27,7 +27,7 @@ export function DocumentsPage() {
   const canContribute = canContributeDocuments(profile.role);
   const canApprove = canApproveDocumentDeletion(profile.role);
   const documents = useDocumentWorkspace(canView);
-  const units = useUnits();
+  const units = useUnits(profile.role);
   const deletionQueue = useDocumentDeletionQueue(canApprove);
   const refresh = useRefreshDocuments();
   const [search, setSearch] = useState("");
@@ -40,6 +40,7 @@ export function DocumentsPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [reviewNotes, setReviewNotes] = useState<Record<string, string>>({});
+  const [deleteCandidate, setDeleteCandidate] = useState<UnitDocumentRow | null>(null);
 
   const rows = documents.data ?? [];
   const filtered = useMemo(() => rows.filter((row) => {
@@ -62,49 +63,77 @@ export function DocumentsPage() {
     if (selectedId && !rows.some((row) => row.document_id === selectedId)) setSelectedId(null);
   }, [rows, selectedId]);
 
-  if (!canView) return <main className="workspace"><div className="loading-block">Your role does not have access to Documents.</div></main>;
+  if (!canView) return <main className="workspace normalized-module-page"><EmptyState title="Documents unavailable" description="Your role does not have access to Documents." /></main>;
 
   async function requestDelete(row: UnitDocumentRow) {
-    if (!window.confirm(`Request deletion of “${row.title}”? Admin or Management must approve it.`)) return;
-    setBusyId(row.document_id); setError(null);
-    try { await requestDocumentDeletion(row.document_id); await refresh(); }
-    catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to request deletion."); }
-    finally { setBusyId(null); }
+    setBusyId(row.document_id);
+    setError(null);
+    try {
+      await requestDocumentDeletion(row.document_id);
+      await refresh();
+      setDeleteCandidate(null);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to request deletion.");
+    } finally {
+      setBusyId(null);
+    }
   }
 
   async function review(requestId: string, documentId: string, decision: "approve" | "reject") {
-    setBusyId(requestId); setError(null);
+    setBusyId(requestId);
+    setError(null);
     try {
       await reviewDocumentDeletion({ documentId, requestId, decision, reviewNote: reviewNotes[requestId] });
       await refresh();
-    } catch (caught) { setError(caught instanceof Error ? caught.message : "Unable to review deletion."); }
-    finally { setBusyId(null); }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Unable to review deletion.");
+    } finally {
+      setBusyId(null);
+    }
   }
 
   return (
-    <main className="workspace documents-page">
-      <header className="topbar documents-topbar"><div className="page-heading documents-heading"><div><h1>Documents</h1><p>Per-unit Google Drive links with version history and controlled deletion.</p></div><div className="document-header-actions">{canContribute ? <button type="button" className="primary-button" onClick={() => setDraft(createEmptyDocumentDraft(unitId))}><Plus size={16} /> Add document</button> : null}<span className="role-pill">{roleLabel(profile.role)}</span></div></div></header>
+    <main className="workspace normalized-module-page documents-page workflow-slice-page">
+      <PageHeader eyebrow="Records" title="Documents" description="Per-unit Google Drive links with version history and controlled deletion." actions={canContribute ? <button type="button" className="primary-button compact" onClick={() => setDraft(createEmptyDocumentDraft(unitId))}><Plus size={16} /> Add document</button> : undefined} />
 
-      <section className="documents-content">
-        {canApprove && pendingRequests.length ? <section className="document-approval-panel card-panel"><div className="section-title-row"><div><h2><ShieldCheck size={17} /> Deletion approvals</h2><p>{pendingRequests.length} request{pendingRequests.length === 1 ? "" : "s"} waiting for Admin/Management.</p></div></div><div className="document-approval-list">{pendingRequests.map((request) => <article key={request.request_id}><div><strong>{request.unit_id} · {request.title}</strong><span>{documentCategoryLabels[request.category]} · requested by {compactText(request.requested_by_name)} on {formatDateTime(request.requested_at)}</span></div><input value={reviewNotes[request.request_id] ?? ""} onChange={(event) => setReviewNotes((current) => ({ ...current, [request.request_id]: event.target.value }))} placeholder="Review note (optional)" /><div><button type="button" className="small-action" disabled={busyId === request.request_id} onClick={() => review(request.request_id, request.document_id, "reject")}>Reject</button><button type="button" className="small-action danger" disabled={busyId === request.request_id} onClick={() => review(request.request_id, request.document_id, "approve")}>Approve deletion</button></div></article>)}</div></section> : null}
+      {canApprove && pendingRequests.length ? <DeletionApprovals requests={pendingRequests} busyId={busyId} notes={reviewNotes} onNoteChange={(requestId, value) => setReviewNotes((current) => ({ ...current, [requestId]: value }))} onReview={review} /> : null}
 
-        <section className="document-toolbar card-panel">
-          <div className="global-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search unit or document title" /></div>
+      <ViewToolbar
+        ariaLabel="Document view controls"
+        search={<div className="global-search"><Search size={16} aria-hidden="true" /><input aria-label="Search documents" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search unit or document title" /></div>}
+        filters={<div className="filters document-filter-grid" data-view-filters="documents">
           <label className="filter-field"><span>Tower</span><select value={tower} onChange={(event) => { setTower(event.target.value); setUnitId(""); }}><option value="">All towers</option>{towers.map((value) => <option key={value} value={value}>{value}</option>)}</select></label>
           <UnitSearchField className="filter-field" label="Unit" value={unitId} units={unitOptions} placeholder="Search unit ID" onChange={setUnitId} />
           <label className="filter-field"><span>Category</span><select value={category} onChange={(event) => setCategory(event.target.value as "" | DocumentCategory)}><option value="">All categories</option>{documentCategories.map((value) => <option key={value} value={value}>{documentCategoryLabels[value]}</option>)}</select></label>
           <label className="filter-field"><span>Status</span><select value={status} onChange={(event) => setStatus(event.target.value)}><option value="current">Current</option><option value="active">Active</option><option value="needs_update">Needs update</option><option value="archived">Archived</option><option value="all">All</option></select></label>
-        </section>
+        </div>}
+        summary={<div className="workflow-result-count"><strong>{filtered.length}</strong><span>of {rows.length} document links</span></div>}
+      />
 
-        {error ? <div className="form-error">{error}</div> : null}
-        {documents.isLoading ? <div className="loading-block">Loading documents</div> : documents.error ? <div className="form-error">{documents.error.message}</div> : !filtered.length ? <div className="empty-panel">No document links match this view.</div> : <div className="table-shell documents-table-shell"><table className="unit-table documents-table"><thead><tr><th>Unit</th><th>Document</th><th>Category</th><th>Status</th><th>Updated</th><th>Actions</th></tr></thead><tbody>{filtered.map((row) => <tr key={row.document_id}><td><strong className="strong">{row.unit_id}</strong><span className="ledger-row-count">{row.tower} / {row.floor_raw || "-"}</span></td><td><strong>{row.title}</strong>{row.deletion_request_status === "pending" ? <span className="document-delete-pending">Deletion pending</span> : null}</td><td>{documentCategoryLabels[row.category]}</td><td><span className={`status-badge ${row.document_status === "active" ? "success" : row.document_status === "needs_update" ? "warning" : "neutral"}`}>{documentStatusLabels[row.document_status]}</span></td><td>{formatDateTime(row.updated_at)}<span className="ledger-row-count">{compactText(row.updated_by_name)}</span></td><td><div className="document-row-actions"><button type="button" className="small-action" onClick={() => setSelectedId(row.document_id)}><FileText size={13} /> Details</button><a className="small-action" href={row.document_url} target="_blank" rel="noreferrer"><ExternalLink size={13} /> Open</a>{canContribute && row.document_status !== "archived" ? <button type="button" className="small-action" onClick={() => setDraft(createDocumentDraft(row))}><Pencil size={13} /> Edit</button> : null}{canContribute && row.document_status !== "archived" && row.deletion_request_status !== "pending" ? <button type="button" className="small-action danger" disabled={busyId === row.document_id} onClick={() => requestDelete(row)}><Trash2 size={13} /> Request deletion</button> : null}</div></td></tr>)}</tbody></table></div>}
-        <p className="muted document-result-count">Showing {filtered.length} of {rows.length} document links.</p>
-      </section>
+      {error ? <div className="form-error" role="alert">{error}</div> : null}
+      {documents.isLoading ? <LoadingState label="Loading documents" /> : documents.error ? <div className="form-error" role="alert">{documents.error.message}</div> : !filtered.length ? <EmptyState compact title="No document links" description="No document links match this view." /> : (
+        <DocumentTable rows={filtered} canContribute={canContribute} busyId={busyId} onDetails={setSelectedId} onEdit={(row) => setDraft(createDocumentDraft(row))} onDelete={setDeleteCandidate} />
+      )}
 
-      {selected ? <div className="drawer-backdrop" role="presentation"><aside className="drawer document-detail-drawer" aria-label={`Document ${selected.title}`}><div className="drawer-header"><div><h2>{selected.title}</h2><p>{selected.unit_id} · {documentCategoryLabels[selected.category]}</p></div><button type="button" className="icon-button" aria-label="Close" onClick={() => setSelectedId(null)}><X size={18} /></button></div><div className="document-detail-body"><div className="document-detail-facts"><Fact label="Status" value={documentStatusLabels[selected.document_status]} /><Fact label="Added" value={`${formatDateTime(selected.added_at)} by ${compactText(selected.added_by_name)}`} /><Fact label="Updated" value={`${formatDateTime(selected.updated_at)} by ${compactText(selected.updated_by_name)}`} /><Fact label="Notes" value={compactText(selected.notes)} /></div><a className="primary-button document-open-link" href={selected.document_url} target="_blank" rel="noreferrer"><ExternalLink size={15} /> Open in Drive</a>{selected.deletion_request_status === "pending" ? <div className="read-only-note">Deletion requested by {compactText(selected.deletion_requested_by_name)}; waiting for approval.</div> : null}{canContribute ? <section className="document-history"><h3><History size={15} /> Version history</h3>{history.isLoading ? <p className="muted">Loading history</p> : (history.data ?? []).map((version) => <article key={version.version_id}><div><strong>Version {version.version_no}</strong><span>{documentStatusLabels[version.document_status]}</span></div><p>{version.title} · {documentCategoryLabels[version.category]}</p><small>{formatDateTime(version.created_at)} by {compactText(version.created_by_name)}</small></article>)}</section> : null}</div></aside></div> : null}
+      <DetailDrawer open={Boolean(selected)} title={selected?.title ?? "Document"} description={selected ? `${selected.unit_id} · ${documentCategoryLabels[selected.category]}` : undefined} onClose={() => setSelectedId(null)}>
+        {selected ? <DocumentDetail selected={selected} canContribute={canContribute} history={history} /> : null}
+      </DetailDrawer>
       {draft ? <DocumentFormDrawer open initialDraft={draft} units={units.data ?? []} onClose={() => setDraft(null)} /> : null}
+      <ConfirmDialog open={Boolean(deleteCandidate)} title="Request document deletion" description={`Request deletion of “${deleteCandidate?.title ?? "this document"}”? Admin or Management must approve it.`} confirmLabel="Request deletion" destructive busy={Boolean(deleteCandidate && busyId === deleteCandidate.document_id)} onClose={() => setDeleteCandidate(null)} onConfirm={() => { if (deleteCandidate) void requestDelete(deleteCandidate); }} />
     </main>
   );
+}
+
+function DocumentTable({ rows, canContribute, busyId, onDetails, onEdit, onDelete }: { rows: UnitDocumentRow[]; canContribute: boolean; busyId: string | null; onDetails: (id: string) => void; onEdit: (row: UnitDocumentRow) => void; onDelete: (row: UnitDocumentRow) => void }) {
+  return <div className="table-shell documents-table-shell" role="region" aria-label="Documents" tabIndex={0}><table className="unit-table data-table documents-table" data-density="compact"><thead><tr><th>Unit</th><th>Document</th><th>Category</th><th>Status</th><th>Updated</th><th>Actions</th></tr></thead><tbody>{rows.map((row) => <tr key={row.document_id}><td><Link className="row-link-button" to={`/units?unit=${encodeURIComponent(row.unit_id)}`}>{row.unit_id}</Link><span className="ledger-row-count">{row.tower} / {row.floor_raw || "-"}</span></td><td><strong>{row.title}</strong>{row.deletion_request_status === "pending" ? <span className="document-delete-pending">Deletion pending</span> : null}</td><td>{documentCategoryLabels[row.category]}</td><td><StatusBadge value={documentStatusLabels[row.document_status]} /></td><td>{formatDateTime(row.updated_at)}<span className="ledger-row-count">{compactText(row.updated_by_name)}</span></td><td><div className="document-row-actions"><button type="button" className="small-action" onClick={() => onDetails(row.document_id)}><FileText size={13} /> Details</button><a className="small-action" href={row.document_url} target="_blank" rel="noreferrer"><ExternalLink size={13} /> Open</a>{canContribute && row.document_status !== "archived" ? <button type="button" className="small-action" onClick={() => onEdit(row)}><Pencil size={13} /> Edit</button> : null}{canContribute && row.document_status !== "archived" && row.deletion_request_status !== "pending" ? <button type="button" className="small-action danger" disabled={busyId === row.document_id} onClick={() => onDelete(row)}><Trash2 size={13} /> Request deletion</button> : null}</div></td></tr>)}</tbody></table></div>;
+}
+
+function DocumentDetail({ selected, canContribute, history }: { selected: UnitDocumentRow; canContribute: boolean; history: ReturnType<typeof useDocumentHistory> }) {
+  return <div className="document-detail-body"><div className="document-detail-facts"><Fact label="Status" value={documentStatusLabels[selected.document_status]} /><Fact label="Added" value={`${formatDateTime(selected.added_at)} by ${compactText(selected.added_by_name)}`} /><Fact label="Updated" value={`${formatDateTime(selected.updated_at)} by ${compactText(selected.updated_by_name)}`} /><Fact label="Notes" value={compactText(selected.notes)} /></div><div className="workflow-context-links"><a className="primary-button compact" href={selected.document_url} target="_blank" rel="noreferrer"><ExternalLink size={15} /> Open in Drive</a><Link className="secondary-button compact" to={`/units?unit=${encodeURIComponent(selected.unit_id)}`}>View Unit</Link><Link className="secondary-button compact" to={`/collections?unit=${encodeURIComponent(selected.unit_id)}`}>Collections</Link></div>{selected.deletion_request_status === "pending" ? <div className="read-only-note">Deletion requested by {compactText(selected.deletion_requested_by_name)}; waiting for approval.</div> : null}{canContribute ? <section className="document-history"><h3><History size={15} /> Version history</h3>{history.isLoading ? <LoadingState compact label="Loading history" /> : (history.data ?? []).map((version) => <article key={version.version_id}><div><strong>Version {version.version_no}</strong><StatusBadge value={documentStatusLabels[version.document_status]} /></div><p>{version.title} · {documentCategoryLabels[version.category]}</p><small>{formatDateTime(version.created_at)} by {compactText(version.created_by_name)}</small></article>)}</section> : <div className="read-only-note">Version history is read-only for your role.</div>}</div>;
+}
+
+function DeletionApprovals({ requests, busyId, notes, onNoteChange, onReview }: { requests: NonNullable<ReturnType<typeof useDocumentDeletionQueue>["data"]>; busyId: string | null; notes: Record<string, string>; onNoteChange: (id: string, value: string) => void; onReview: (requestId: string, documentId: string, decision: "approve" | "reject") => Promise<void> }) {
+  return <section className="document-approval-panel card-panel"><div className="section-title-row"><div><h2><ShieldCheck size={17} /> Deletion approvals</h2><p>{requests.length} request{requests.length === 1 ? "" : "s"} waiting for Admin/Management.</p></div></div><div className="document-approval-list">{requests.map((request) => <article key={request.request_id}><div><strong>{request.unit_id} · {request.title}</strong><span>{documentCategoryLabels[request.category]} · requested by {compactText(request.requested_by_name)} on {formatDateTime(request.requested_at)}</span></div><input aria-label={`Review note for ${request.title}`} value={notes[request.request_id] ?? ""} onChange={(event) => onNoteChange(request.request_id, event.target.value)} placeholder="Review note (optional)" /><div><button type="button" className="small-action" disabled={busyId === request.request_id} onClick={() => void onReview(request.request_id, request.document_id, "reject")}>Reject</button><button type="button" className="small-action danger" disabled={busyId === request.request_id} onClick={() => void onReview(request.request_id, request.document_id, "approve")}>Approve deletion</button></div></article>)}</div></section>;
 }
 
 function Fact({ label, value }: { label: string; value: string }) { return <div><span>{label}</span><strong>{value}</strong></div>; }

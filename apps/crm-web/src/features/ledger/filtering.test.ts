@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { filterLedgerRows, filterLedgerSummaries, ledgerTabLabel, paginateLedgerRows } from "./filtering";
+import { filterLedgerRows, filterLedgerSummaries, ledgerTabLabel, paginateLedgerRows, sortLedgerRows } from "./filtering";
 
 const summaries = [
   {
@@ -14,6 +14,12 @@ const summaries = [
     status_bucket: "active",
     funding_raw: "HDFC Bank",
     funding_bucket: "home_loan",
+    lender_raw: "HDFC Bank",
+    loan_branch_raw: "Noida Sector 18",
+    customer_name_search: "Sanjay Buyer",
+    customer_mobile_search: "9999999999",
+    customer_email_search: "buyer@example.com",
+    customer_city_search: "Noida",
     super_area_sq_ft: 1685,
     total_due_with_tax: 1000,
     amount_received_with_tax: 700,
@@ -45,6 +51,12 @@ const summaries = [
     status_bucket: "unsold",
     funding_raw: null,
     funding_bucket: null,
+    lender_raw: null,
+    loan_branch_raw: null,
+    customer_name_search: "Asha Buyer",
+    customer_mobile_search: "8888888888",
+    customer_email_search: null,
+    customer_city_search: "Pune",
     super_area_sq_ft: 1180,
     total_due_with_tax: null,
     amount_received_with_tax: null,
@@ -143,6 +155,7 @@ const baseFilters = {
   tower: "all",
   status: "all",
   funding: "all",
+  fundingDetail: "all",
   balanceBand: "all" as const,
 };
 
@@ -166,6 +179,18 @@ describe("ledger filtering", () => {
         (row) => row.unit_id,
       ),
     ).toEqual(["K5-0202"]);
+  });
+
+  it("searches customer name, phone, lender, and filters lender detail", () => {
+    expect(filterLedgerSummaries(summaries, { ...baseFilters, search: "Sanjay" }).map((row) => row.unit_id)).toEqual(["K2-1203A"]);
+    expect(filterLedgerSummaries(summaries, { ...baseFilters, search: "999999" }).map((row) => row.unit_id)).toEqual(["K2-1203A"]);
+    expect(filterLedgerSummaries(summaries, { ...baseFilters, fundingDetail: "HDFC Bank" }).map((row) => row.unit_id)).toEqual(["K2-1203A"]);
+  });
+
+  it("sorts lowest and highest balance and customer name", () => {
+    expect(sortLedgerRows(summaries, "balance_asc").map((row) => row.unit_id)).toEqual(["K5-0202", "K2-1203A"]);
+    expect(sortLedgerRows(summaries, "balance_desc").map((row) => row.unit_id)).toEqual(["K2-1203A", "K5-0202"]);
+    expect(sortLedgerRows(summaries, "customer_asc").map((row) => row.unit_id)).toEqual(["K5-0202", "K2-1203A"]);
   });
 
   it("searches receipt numbers and raw Excel source values", () => {

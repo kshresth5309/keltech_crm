@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { compactText, formatCurrency, formatDate } from "../../lib/format";
 import { statusLabel } from "../units/ledger";
 import { StatusBadge } from "../units/StatusBadge";
@@ -11,12 +12,12 @@ type CollectionWorklistTableProps = {
   onSelect: (unitId: string) => void;
 };
 
-export function CollectionWorklistTable({ rows, selectedUnitId, emptyMessage, onSelect }: CollectionWorklistTableProps) {
-  if (!rows.length) return <div className="loading-block">{emptyMessage ?? "No collection units match the current filters"}</div>;
+export function CollectionWorklistTable({ rows, selectedUnitId, onSelect }: CollectionWorklistTableProps) {
+  if (!rows.length) return null;
 
   return (
-    <div className="table-shell collection-table-shell">
-      <table className="unit-table collection-worklist-table">
+    <div className="table-shell collection-table-shell" role="region" aria-label="Collection worklist" tabIndex={0}>
+      <table className="unit-table data-table collection-worklist-table" data-density="compact">
         <thead>
           <tr>
             <th>Unit</th>
@@ -34,6 +35,7 @@ export function CollectionWorklistTable({ rows, selectedUnitId, emptyMessage, on
             <th>Construction</th>
             <th>Last Contact</th>
             <th>Next Follow-up</th>
+            <th><span className="sr-only">Open details</span></th>
           </tr>
         </thead>
         <tbody>
@@ -41,10 +43,11 @@ export function CollectionWorklistTable({ rows, selectedUnitId, emptyMessage, on
             <tr
               key={row.unit_id}
               className={row.unit_id === selectedUnitId ? "selected" : undefined}
-              onClick={() => onSelect(row.unit_id)}
             >
               <td className="strong">
-                {row.unit_id}
+                <button type="button" className="row-link-button" onClick={() => onSelect(row.unit_id)} aria-label={`View collection details for ${row.unit_id}`}>
+                  {row.unit_id}
+                </button>
                 {isCollectionHot(row) ? <span className="collection-hot-chip">Hot</span> : null}
               </td>
               <td>{row.tower}</td>
@@ -79,6 +82,11 @@ export function CollectionWorklistTable({ rows, selectedUnitId, emptyMessage, on
               </td>
               <td>{formatDateTime(row.last_contacted_at)}</td>
               <td>{formatDateTime(row.next_follow_up_at)}</td>
+              <td className="row-action-cell">
+                <button type="button" className="row-select-button" onClick={() => onSelect(row.unit_id)} aria-label={`Open ${row.unit_id}`}>
+                  <ChevronRight size={15} />
+                </button>
+              </td>
             </tr>
           ))}
         </tbody>

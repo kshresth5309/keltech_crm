@@ -14,6 +14,7 @@ import { DocumentsPage } from "./features/documents/DocumentsPage";
 import { DocumentGeneratorPage } from "./features/document-generator/DocumentGeneratorPage";
 import { DemandGeneratorPage } from "./features/document-generator/DemandGeneratorPage";
 import { HistoryPage } from "./features/history/HistoryPage";
+import { AdminPage } from "./features/admin/AdminPage";
 
 export default function App() {
   return (
@@ -36,6 +37,7 @@ export default function App() {
           <Route path="/documents" element={<DocumentsPage />} />
           <Route path="/document-generator" element={<DocumentGeneratorPage />} />
           <Route path="/document-generator/demand" element={<DemandGeneratorPage />} />
+          <Route path="/admin/users" element={<AdminPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/units" replace />} />

@@ -20,6 +20,7 @@ const documentDeletionApproverRoles = new Set<AppRole>(["admin", "management"]);
 const documentGeneratorViewerRoles = new Set<AppRole>(["admin", "management", "crm_staff", "accounts"]);
 const demandDocumentEditorRoles = new Set<AppRole>(["admin", "management", "crm_staff"]);
 const demandDocumentReviewerRoles = new Set<AppRole>(["admin", "management"]);
+const userManagerRoles = new Set<AppRole>(["admin"]);
 
 const roleLabels: Record<AppRole, string> = {
   admin: "Admin",
@@ -80,6 +81,10 @@ export function canEditDemandDocuments(role: AppRole | null | undefined) {
 
 export function canReviewDemandDocuments(role: AppRole | null | undefined) {
   return role ? demandDocumentReviewerRoles.has(role) : false;
+}
+
+export function canManageUsers(role: AppRole | null | undefined) {
+  return role ? userManagerRoles.has(role) : false;
 }
 
 export function canManageReceipts(role: AppRole | null | undefined) {

@@ -1,8 +1,10 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { Clock, Edit3, MessageSquarePlus, PhoneCall, Plus, RefreshCw, XCircle } from "lucide-react";
+import { ArrowLeft, CalendarPlus, Clock, Edit3, MessageSquarePlus, PhoneCall, Plus, XCircle } from "lucide-react";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { LoadingState } from "../../components/ui/LoadingState";
 import type { AppRole } from "../../lib/roles";
-import { canManageAllCollections, canManageAssignedCollectionWork, canManageCollectionProgress } from "../../lib/roles";
+import { canManageAllCollections, canManageAssignedCollectionWork, canManageCollectionProgress, canManageReceipts } from "../../lib/roles";
 import { compactText, formatCurrency, formatDate } from "../../lib/format";
 import { collectionPendingAmount } from "./filtering";
 import { collectionContactItems, collectionOfficeRemarkCount, visibleCollectionOfficeRemarks } from "./collectionDetailModel";
@@ -11,6 +13,7 @@ import { CollectionFollowUpDrawer } from "./CollectionFollowUpDrawer";
 import { CollectionInteractionDrawer } from "./CollectionInteractionDrawer";
 import { CollectionProgressDrawer } from "./CollectionProgressDrawer";
 import { CollectionConstructionTriggers } from "./CollectionConstructionTriggers";
+import { ReceiptWorkflowDrawer } from "../receipts/ReceiptWorkflowDrawer";
 import {
   useCollectionFollowUpHistory,
   useCollectionInteractionHistory,
@@ -29,6 +32,7 @@ type CollectionUnitPanelProps = {
   currentUserId: string;
   emptyTitle?: string;
   emptyMessage?: string;
+  onBack?: () => void;
 };
 
 type FollowUpDrawerState = {
@@ -37,13 +41,15 @@ type FollowUpDrawerState = {
   followUp: CollectionFollowUpHistoryRow | null;
 };
 
-export function CollectionUnitPanel({ unit, role, currentUserId, emptyTitle, emptyMessage }: CollectionUnitPanelProps) {
+export function CollectionUnitPanel({ unit, role, currentUserId, emptyTitle, emptyMessage, onBack }: CollectionUnitPanelProps) {
   const canEditProgress = canManageCollectionProgress(role);
   const canManageAnyTimeline = canManageAllCollections(role);
   const canWorkAssigned = canManageAssignedCollectionWork(role);
   const canWorkTimeline = canEditProgress || canWorkAssigned;
+  const canAddReceipt = canManageReceipts(role);
   const [progressOpen, setProgressOpen] = useState(false);
   const [interactionOpen, setInteractionOpen] = useState(false);
+  const [receiptOpen, setReceiptOpen] = useState(false);
   const [editingInteraction, setEditingInteraction] = useState<CollectionInteractionHistoryRow | null>(null);
   const [followUpDrawer, setFollowUpDrawer] = useState<FollowUpDrawerState>({
     open: false,
@@ -64,8 +70,7 @@ export function CollectionUnitPanel({ unit, role, currentUserId, emptyTitle, emp
   if (!unit) {
     return (
       <aside className="collection-unit-panel empty">
-        <h2>{emptyTitle ?? "Select a collection row"}</h2>
-        <p>{emptyMessage ?? "Choose a unit to inspect collection history, follow-ups, and ledger context."}</p>
+        <EmptyState compact title={emptyTitle ?? "Select a collection row"} description={emptyMessage ?? "Choose a unit to inspect collection history, follow-ups, and ledger context."} />
       </aside>
     );
   }
@@ -79,6 +84,10 @@ export function CollectionUnitPanel({ unit, role, currentUserId, emptyTitle, emp
   return (
     <aside className="collection-unit-panel">
       <header className="detail-header">
+        <button type="button" className="mobile-detail-back" onClick={onBack} aria-label="Back to collection list">
+          <ArrowLeft size={16} />
+          Collection list
+        </button>
         <div>
           <div className="title-row">
             <h2>{unit.unit_id}</h2>
@@ -90,8 +99,14 @@ export function CollectionUnitPanel({ unit, role, currentUserId, emptyTitle, emp
         </div>
         <div className="detail-actions">
           <Link className="secondary-button compact" to={`/units?unit=${encodeURIComponent(unit.unit_id)}`}>
-            View Unit Details
+            View Unit
           </Link>
+          {canAddReceipt ? (
+            <button type="button" className="secondary-button compact" onClick={() => setReceiptOpen(true)}>
+              <CalendarPlus size={15} />
+              Record Receipt
+            </button>
+          ) : null}
           {canEditProgress ? (
             <>
               <button type="button" className="secondary-button compact" onClick={() => setProgressOpen(true)}>
@@ -119,7 +134,7 @@ export function CollectionUnitPanel({ unit, role, currentUserId, emptyTitle, emp
                 onClick={() => setFollowUpDrawer({ open: true, mode: "save", followUp: null })}
               >
                 <Plus size={15} />
-                Follow-up
+                Schedule Follow-up
               </button>
             </>
           ) : null}
@@ -213,12 +228,9 @@ export function CollectionUnitPanel({ unit, role, currentUserId, emptyTitle, emp
       </section>
 
       {isLoading ? (
-        <div className="loading-block">
-          <RefreshCw className="spin" size={18} />
-          Loading collection history
-        </div>
+        <LoadingState label="Loading collection history" compact />
       ) : firstError ? (
-        <div className="form-error">{firstError.message}</div>
+        <div className="form-error" role="alert">{firstError.message}</div>
       ) : (
         <>
           <section className="collection-follow-up-list">
@@ -295,6 +307,11 @@ export function CollectionUnitPanel({ unit, role, currentUserId, emptyTitle, emp
         initialFollowUp={followUpDrawer.followUp}
         mode={followUpDrawer.mode}
         onClose={() => setFollowUpDrawer({ open: false, mode: "save", followUp: null })}
+      />
+      <ReceiptWorkflowDrawer
+        open={receiptOpen}
+        unitId={unit.unit_id}
+        onClose={() => setReceiptOpen(false)}
       />
     </aside>
   );
