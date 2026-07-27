@@ -174,7 +174,7 @@ function Drawer({ title, children, onClose }: { title: string; children: React.R
       <aside className="drawer" aria-label={title}>
         <div className="drawer-header">
           <h2>{title}</h2>
-          <button type="button" className="icon-button" onClick={onClose} title="Close">
+          <button type="button" className="icon-button" onClick={onClose} title="Close" aria-label={`Close ${title}`}>
             <X size={17} />
           </button>
         </div>
