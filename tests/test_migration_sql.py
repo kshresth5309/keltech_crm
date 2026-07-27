@@ -13,6 +13,9 @@ class MigrationSqlTests(unittest.TestCase):
 
         self.assertIn("create or replace view public.unified_history with (security_invoker = true)", normalized)
         self.assertIn("crm_private.redact_history_value", normalized)
+        self.assertIn("jsonb_each(redact_history_value.value) as pair(key_name, item_value)", normalized)
+        self.assertIn("regexp_replace(lower(item.key_name)", normalized)
+        self.assertNotIn("jsonb_each(value)", normalized)
         self.assertIn("security invoker", normalized)
         self.assertIn("revoke all on table public.unified_history from public, anon, authenticated", normalized)
         self.assertIn("grant select on table public.unified_history to authenticated", normalized)

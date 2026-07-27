@@ -13,26 +13,28 @@ declare
     result jsonb;
     key_name text;
 begin
-    if value is null or crm_private.has_app_role(array['admin','management','accounts']) then
-        return value;
+    if redact_history_value.value is null or crm_private.has_app_role(array['admin','management','accounts']) then
+        return redact_history_value.value;
     end if;
 
-    if jsonb_typeof(value) = 'array' then
+    if jsonb_typeof(redact_history_value.value) = 'array' then
         select coalesce(jsonb_agg(crm_private.redact_history_value(element)), '[]'::jsonb)
-        into result from jsonb_array_elements(value) element;
+        into result from jsonb_array_elements(redact_history_value.value) element;
         return result;
     end if;
 
-    if jsonb_typeof(value) <> 'object' then
-        return value;
+    if jsonb_typeof(redact_history_value.value) <> 'object' then
+        return redact_history_value.value;
     end if;
 
     result := '{}'::jsonb;
-    for item in select key, value from jsonb_each(value)
+    for item in
+        select pair.key_name, pair.item_value
+        from jsonb_each(redact_history_value.value) as pair(key_name, item_value)
     loop
-        key_name := lower(regexp_replace(item.key, '[^a-z0-9]+', '_', 'g'));
+        key_name := regexp_replace(lower(item.key_name), '[^a-z0-9]+', '_', 'g');
         result := result || jsonb_build_object(
-            item.key,
+            item.key_name,
             case
                 when key_name in (
                     'name','name_raw','customer_name','customer_name_raw','applicant_name',
@@ -45,7 +47,7 @@ begin
                     'panraw','uidraw','aadhaarraw','addressraw','deliveryrecipient',
                     'contactedparty','contactedpartyraw','accountnumber'
                 ) then to_jsonb('[REDACTED]'::text)
-                else crm_private.redact_history_value(item.value)
+                else crm_private.redact_history_value(item.item_value)
             end
         );
     end loop;
