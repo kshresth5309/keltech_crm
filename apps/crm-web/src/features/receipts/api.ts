@@ -41,5 +41,6 @@ export function useRefreshReceiptWorkflow() {
       queryClient.invalidateQueries({ queryKey: ["units"] }),
       queryClient.invalidateQueries({ queryKey: ["unit-detail"] }),
       queryClient.invalidateQueries({ queryKey: ["ledger"] }),
+      queryClient.invalidateQueries({ queryKey: ["collections"] }),
     ]);
 }

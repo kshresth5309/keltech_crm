@@ -1,23 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
-import { useOutletContext } from "react-router-dom";
+import { Link, useOutletContext, useSearchParams } from "react-router-dom";
+import { DetailDrawer } from "../../components/ui/DetailDrawer";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { LoadingState } from "../../components/ui/LoadingState";
+import { PageHeader } from "../../components/ui/PageHeader";
+import { StatusBadge as SharedStatusBadge } from "../../components/ui/StatusBadge";
+import { ViewToolbar } from "../../components/ui/ViewToolbar";
 import {
   AlertTriangle,
   CheckCircle2,
   ClipboardCheck,
   History,
-  Link2,
   RotateCcw,
   Save,
   Search,
   Settings2,
-  X,
 } from "lucide-react";
 import type { AppProfile } from "../auth/profile";
 import {
   canManageConstructionConfiguration,
   canManageConstructionProgress,
   canViewConstruction,
-  roleLabel,
 } from "../../lib/roles";
 import { formatCurrency, formatDate } from "../../lib/format";
 import {
@@ -49,6 +52,7 @@ type ShellContext = { profile: AppProfile };
 
 export function ConstructionPage() {
   const { profile } = useOutletContext<ShellContext>();
+  const [searchParams] = useSearchParams();
   const canView = canViewConstruction(profile.role);
   const canManageProgress = canManageConstructionProgress(profile.role);
   const canConfigure = canManageConstructionConfiguration(profile.role);
@@ -66,6 +70,8 @@ export function ConstructionPage() {
   const [message, setMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [showConfiguration, setShowConfiguration] = useState(false);
+  const requestedUnitId = searchParams.get("unit");
+  const requestedMilestoneId = searchParams.get("milestone");
 
   const rows = workspace.data ?? [];
   const milestones = useMemo(() => uniqueMilestones(rows), [rows]);
@@ -75,6 +81,13 @@ export function ConstructionPage() {
       setSelection((current) => ({ ...current, milestoneId: milestones[0].milestone_id }));
     }
   }, [milestones, selection.milestoneId]);
+
+  useEffect(() => {
+    if (!requestedUnitId || !rows.length) return;
+    const requested = rows.find((row) => row.unit_id === requestedUnitId && (!requestedMilestoneId || row.milestone_id === requestedMilestoneId));
+    if (!requested) return;
+    setSelection({ milestoneId: requested.milestone_id, tower: requested.tower, floor: requested.floor_raw ?? "__missing__", unitIds: [requested.unit_id] });
+  }, [requestedMilestoneId, requestedUnitId, rows]);
 
   const milestoneRows = rows.filter((row) => row.milestone_id === selection.milestoneId);
   const towers = Array.from(new Set(milestoneRows.map((row) => row.tower))).sort(naturalCompare);
@@ -93,7 +106,7 @@ export function ConstructionPage() {
   const history = useConstructionHistory(historyUnit, selection.milestoneId || null);
 
   if (!canView) {
-    return <main className="workspace"><div className="loading-block">Your role does not have access to Construction Progress.</div></main>;
+    return <main className="workspace normalized-module-page"><EmptyState title="Construction unavailable" description="Your role does not have access to Construction Progress." /></main>;
   }
 
   async function submit(action: "complete" | "reopen") {
@@ -132,29 +145,19 @@ export function ConstructionPage() {
   }
 
   return (
-    <main className="workspace construction-page">
-      <header className="topbar construction-topbar">
-        <div className="page-heading construction-heading">
-          <div>
-            <h1>Construction Progress</h1>
-            <p>Track milestone completion by tower, floor, and unit with full correction history.</p>
-          </div>
-          <div className="construction-header-actions">
-            {canConfigure && (
-              <button type="button" className="secondary-button" onClick={() => setShowConfiguration((value) => !value)}>
-                <Settings2 size={16} /> Configuration
-              </button>
-            )}
-            <span className="role-pill">{roleLabel(profile.role)}</span>
-          </div>
-        </div>
-      </header>
+    <main className="workspace normalized-module-page construction-page workflow-slice-page">
+      <PageHeader
+        eyebrow="Site operations"
+        title="Construction Progress"
+        description="Track milestone completion by tower, floor, and unit with full correction history."
+        actions={canConfigure ? <button type="button" className="secondary-button compact" aria-expanded={showConfiguration} onClick={() => setShowConfiguration((value) => !value)}><Settings2 size={16} /> Configuration</button> : undefined}
+      />
 
-      {workspace.isLoading ? <div className="loading-block">Loading construction workspace</div> : workspace.error ? (
-        <div className="form-error">{workspace.error instanceof Error ? workspace.error.message : "Unable to load construction progress"}</div>
+      {workspace.isLoading ? <LoadingState label="Loading construction workspace" /> : workspace.error ? (
+        <div className="form-error" role="alert">{workspace.error instanceof Error ? workspace.error.message : "Unable to load construction progress"}</div>
       ) : (
         <>
-          <section className="metric-grid construction-metrics">
+          <section className="summary-strip construction-metrics" aria-label="Construction progress summary">
             <Metric label="Tracked Units" value={String(milestoneRows.length)} detail="Current milestone scope" />
             <Metric label="Completed" value={String(completed)} detail={`${percent}% complete`} tone="green" />
             <Metric label="Remaining" value={String(milestoneRows.length - completed)} detail={`${reopened} reopened`} tone="amber" />
@@ -163,21 +166,21 @@ export function ConstructionPage() {
 
           <section className="construction-selector card-panel">
             <div className="construction-step">
-              <span>1</span><label>Milestone</label>
-              <select value={selection.milestoneId} onChange={(event) => setSelection((current) => nextConstructionSelection(current, { milestoneId: event.target.value }))}>
+              <span>1</span><label htmlFor="construction-milestone">Milestone</label>
+              <select id="construction-milestone" value={selection.milestoneId} onChange={(event) => setSelection((current) => nextConstructionSelection(current, { milestoneId: event.target.value }))}>
                 {milestones.map((milestone) => <option key={milestone.milestone_id} value={milestone.milestone_id}>{milestone.milestone_label}</option>)}
               </select>
             </div>
             <div className="construction-step">
-              <span>2</span><label>Tower</label>
-              <select value={selection.tower} onChange={(event) => setSelection((current) => nextConstructionSelection(current, { tower: event.target.value }))}>
+              <span>2</span><label htmlFor="construction-tower">Tower</label>
+              <select id="construction-tower" value={selection.tower} onChange={(event) => setSelection((current) => nextConstructionSelection(current, { tower: event.target.value }))}>
                 <option value="">Choose tower</option>
                 {towers.map((tower) => <option key={tower} value={tower}>{tower}</option>)}
               </select>
             </div>
             <div className="construction-step">
-              <span>3</span><label>Floor</label>
-              <select disabled={!selection.tower} value={selection.floor} onChange={(event) => setSelection((current) => nextConstructionSelection(current, { floor: event.target.value }))}>
+              <span>3</span><label htmlFor="construction-floor">Floor</label>
+              <select id="construction-floor" disabled={!selection.tower} value={selection.floor} onChange={(event) => setSelection((current) => nextConstructionSelection(current, { floor: event.target.value }))}>
                 <option value="">All floors</option>
                 {floors.map((floor) => <option key={floor} value={floor}>{floor === "__missing__" ? "Floor not set" : floor}</option>)}
               </select>
@@ -187,38 +190,43 @@ export function ConstructionPage() {
 
           <section className="construction-work-grid">
             <div className="construction-checklist card-panel">
-              <div className="construction-toolbar">
-                <div className="global-search construction-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search unit" /></div>
-                <select value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
+              <ViewToolbar
+                ariaLabel="Construction unit controls"
+                search={<div className="global-search construction-search"><Search size={16} aria-hidden="true" /><input aria-label="Search construction units" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search unit" /></div>}
+                filters={<label className="filter-field"><span>Progress</span><select value={status} onChange={(event) => setStatus(event.target.value as typeof status)}>
                   <option value="all">All statuses</option><option value="not_started">Not started</option><option value="completed">Completed</option><option value="reopened">Reopened</option>
-                </select>
+                </select></label>}
+                actions={<>
                 <button type="button" className="secondary-button" disabled={!visibleRows.length} onClick={() => setSelection((current) => ({ ...current, unitIds: selectAllVisibleUnits(current.unitIds, visibleRows) }))}>Select visible</button>
                 <button type="button" className="text-button" onClick={() => setSelection((current) => ({ ...current, unitIds: [] }))}>Clear</button>
-              </div>
-              {!selection.tower ? <div className="empty-panel">Choose a tower to start the unit checklist.</div> : !visibleRows.length ? <div className="empty-panel">No units match the current filters.</div> : (
+                </>}
+                summary={<div className="workflow-result-count"><strong>{visibleRows.length}</strong><span>units in scope</span></div>}
+              />
+              {!selection.tower ? <EmptyState compact title="Choose a tower" description="Choose a tower to start the unit checklist." /> : !visibleRows.length ? <EmptyState compact title="No units" description="No units match the current filters." /> : (
                 <div className="construction-unit-list">
                   {visibleRows.map((row) => (
-                    <label className={`construction-unit-row ${row.progress_status}`} key={row.unit_id}>
-                      <input type="checkbox" checked={selection.unitIds.includes(row.unit_id)} onChange={(event) => setSelection((current) => ({
+                    <div className={`construction-unit-row ${row.progress_status}`} key={row.unit_id}>
+                      <input aria-label={`Select ${row.unit_id}`} type="checkbox" checked={selection.unitIds.includes(row.unit_id)} onChange={(event) => setSelection((current) => ({
                         ...current,
                         unitIds: event.target.checked ? Array.from(new Set([...current.unitIds, row.unit_id])) : current.unitIds.filter((id) => id !== row.unit_id),
                       }))} />
                       <div><strong>{row.unit_id}</strong><span>{row.floor_raw || "Floor not set"} · {row.unit_status_raw || "No unit status"}</span></div>
                       <StatusBadge status={row.progress_status} />
-                      <span className={`mapping-badge ${row.payment_link_status}`}><Link2 size={13} />{row.payment_link_status === "no_link" ? "No link" : row.payment_link_status}</span>
-                      <button type="button" className="icon-button" title="View history" onClick={(event) => { event.preventDefault(); setHistoryUnit(row.unit_id); }}><History size={16} /></button>
-                    </label>
+                      <SharedStatusBadge value={row.payment_link_status === "no_link" ? "No payment link" : row.payment_link_status} />
+                      <button type="button" className="icon-button" aria-label={`View construction history for ${row.unit_id}`} onClick={() => setHistoryUnit(row.unit_id)}><History size={16} /></button>
+                    </div>
                   ))}
                 </div>
               )}
             </div>
 
             <aside className="construction-action-panel card-panel">
+              {selectedRows.length === 1 ? <div className="workflow-context-links"><Link className="secondary-button compact" to={`/units?unit=${encodeURIComponent(selectedRows[0].unit_id)}`}>View Unit</Link><Link className="secondary-button compact" to={`/collections?unit=${encodeURIComponent(selectedRows[0].unit_id)}`}>Collections</Link><Link className="secondary-button compact" to={`/documents?unit=${encodeURIComponent(selectedRows[0].unit_id)}`}>Documents</Link></div> : null}
               <div><span className="eyebrow">Selected scope</span><h2>{selectedRows.length} unit{selectedRows.length === 1 ? "" : "s"}</h2><p>{selection.tower || "No tower"}{selection.floor ? ` · ${selection.floor === "__missing__" ? "Floor not set" : `Floor ${selection.floor}`}` : " · All floors"}</p></div>
               <label>Progress note<textarea rows={4} value={note} onChange={(event) => setNote(event.target.value)} placeholder="Inspection or completion note" /></label>
               <label>Correction reason<textarea rows={3} value={reason} onChange={(event) => setReason(event.target.value)} placeholder="Required only when reopening" /></label>
               {message && <div className="form-success">{message}</div>}
-              {error && <div className="form-error">{error}</div>}
+              {error && <div className="form-error" role="alert">{error}</div>}
               {canManageProgress ? (
                 <div className="construction-action-buttons">
                   <button type="button" className="primary-button" disabled={isSaving || !selection.unitIds.length} onClick={() => submit("complete")}><CheckCircle2 size={16} /> Mark complete</button>
@@ -238,18 +246,17 @@ export function ConstructionPage() {
 }
 
 function Metric({ label, value, detail, tone = "neutral" }: { label: string; value: string; detail: string; tone?: string }) {
-  return <div className={`metric-card construction-metric ${tone}`}><span>{label}</span><strong>{value}</strong><small>{detail}</small></div>;
+  return <div className={`summary-stat construction-metric ${tone}`}><span>{label}</span><strong>{value}</strong><small>{detail}</small></div>;
 }
 
 function StatusBadge({ status }: { status: ConstructionProgressStatus }) {
-  return <span className={`construction-status ${status}`}>{status.replace("_", " ")}</span>;
+  return <SharedStatusBadge value={status} />;
 }
 
 function HistoryDrawer({ unitId, rows, loading, onClose }: { unitId: string; rows: ReturnType<typeof useConstructionHistory>["data"] extends infer _ ? import("./types").ConstructionHistoryRow[] : never; loading: boolean; onClose: () => void }) {
-  return <div className="drawer-backdrop" onMouseDown={onClose}><aside className="workflow-drawer construction-history-drawer" onMouseDown={(event) => event.stopPropagation()}>
-    <header className="drawer-header"><div><span className="eyebrow">Construction history</span><h2>{unitId}</h2></div><button type="button" className="icon-button" onClick={onClose}><X size={18} /></button></header>
+  return <DetailDrawer open title={unitId} description="Construction progress and correction history" onClose={onClose} actions={<><Link className="secondary-button compact" to={`/units?unit=${encodeURIComponent(unitId)}`}>View Unit</Link><Link className="secondary-button compact" to={`/collections?unit=${encodeURIComponent(unitId)}`}>Collections</Link><Link className="secondary-button compact" to={`/documents?unit=${encodeURIComponent(unitId)}`}>Documents</Link></>}>
     <div className="drawer-body">{loading ? <div className="loading-block">Loading history</div> : !rows.length ? <div className="empty-panel">No progress has been recorded for this milestone.</div> : <div className="construction-history-list">{rows.map((row) => <article key={row.progress_version_id} className="construction-history-item"><div><StatusBadge status={row.progress_status} /><span>Version {row.version_no} · {row.version_status}</span></div><strong>{formatDate(row.effective_at)}</strong><p>{row.progress_note || row.correction_reason || "No note recorded"}</p><small>{row.actor_display_name || "Unknown actor"} · recorded {formatDate(row.recorded_at)} · {row.tower_snapshot}/{row.floor_raw_snapshot || "no floor"}</small></article>)}</div>}</div>
-  </aside></div>;
+  </DetailDrawer>;
 }
 
 function ConstructionConfiguration({ milestones, catalog, mappings, refresh }: { milestones: ConstructionWorkspaceRow[]; catalog: ConstructionMilestoneCatalogRow[]; mappings: ConstructionPaymentPlanMappingRow[]; refresh: () => Promise<unknown> }) {

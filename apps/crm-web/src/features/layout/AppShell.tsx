@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
   AlertTriangle,
   BarChart3,
@@ -13,8 +14,10 @@ import {
   Gavel,
   History,
   LogOut,
+  Menu,
   Settings,
   Users,
+  X,
 } from "lucide-react";
 import { useAuth } from "../auth/AuthProvider";
 import { useAppProfile } from "../auth/profile";
@@ -39,9 +42,17 @@ const navItems = [
   { label: "Settings", path: "/units?focus=settings", icon: Settings },
 ];
 
+function currentLocation(pathname: string) {
+  return navItems.find((item) => item.path.split("?")[0] === pathname)?.label ?? "Workspace";
+}
+
 export function AppShell() {
   const { session, signOut } = useAuth();
   const profile = useAppProfile(session?.user.id);
+  const location = useLocation();
+  const [navigationOpen, setNavigationOpen] = useState(false);
+
+  useEffect(() => setNavigationOpen(false), [location.pathname, location.search]);
 
   if (profile.isLoading) {
     return <div className="auth-state">Loading profile</div>;
@@ -69,8 +80,8 @@ export function AppShell() {
   }
 
   return (
-    <div className="app-shell">
-      <aside className="sidebar">
+    <div className={`app-shell${navigationOpen ? " is-navigation-open" : ""}`}>
+      <aside className="sidebar" aria-label="Primary navigation">
         <div className="sidebar-brand">
           <div className="brand-tile">
             <Building2 size={22} />
@@ -79,8 +90,11 @@ export function AppShell() {
             <strong>Keltech CRM</strong>
             <span>Imperial Greens</span>
           </div>
+          <button type="button" className="icon-button dark sidebar-close" aria-label="Close navigation" onClick={() => setNavigationOpen(false)}>
+            <X size={18} />
+          </button>
         </div>
-        <nav className="sidebar-nav">
+        <nav className="sidebar-nav" aria-label="CRM modules">
           {navItems
             .filter((item) => !item.requiresCollections || canViewCollections(activeProfile.role))
             .filter((item) => !item.requiresManagementDashboard || canViewManagementDashboard(activeProfile.role))
@@ -90,7 +104,7 @@ export function AppShell() {
             .filter((item) => !item.requiresDocumentGenerator || canViewDocumentGenerator(activeProfile.role))
             .filter((item) => !item.requiresAdmin || canManageUsers(activeProfile.role))
             .map((item) => (
-              <NavLink key={item.label} to={item.path} className="sidebar-link">
+              <NavLink key={item.label} to={item.path} className="sidebar-link" title={item.label}>
                 <item.icon size={18} />
                 <span>{item.label}</span>
               </NavLink>
@@ -107,7 +121,26 @@ export function AppShell() {
           </button>
         </div>
       </aside>
-      <Outlet context={{ profile: activeProfile }} />
+      <div className="shell-content">
+        <header className="shell-location-bar">
+          <div className="shell-location">
+            <button type="button" className="icon-button shell-menu-button" aria-label="Open navigation" onClick={() => setNavigationOpen(true)}>
+              <Menu size={18} />
+            </button>
+            <span>Imperial Greens</span>
+            <strong aria-current="page">{currentLocation(location.pathname)}</strong>
+          </div>
+          <div className="shell-user-area">
+            <span className="shell-role">{roleLabel(activeProfile.role)}</span>
+            <div>
+              <strong>{activeProfile.display_name || session?.user.email}</strong>
+              <span>{session?.user.email}</span>
+            </div>
+          </div>
+        </header>
+        <Outlet context={{ profile: activeProfile }} />
+      </div>
+      {navigationOpen ? <button type="button" className="sidebar-scrim" aria-label="Close navigation" onClick={() => setNavigationOpen(false)} /> : null}
     </div>
   );
 }

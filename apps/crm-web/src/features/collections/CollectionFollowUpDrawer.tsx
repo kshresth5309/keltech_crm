@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { DetailDrawer } from "../../components/ui/DetailDrawer";
+import { FormSection } from "../../components/ui/FormSection";
 import {
   cancelCollectionFollowUp,
   completeCollectionFollowUp,
@@ -100,16 +101,9 @@ export function CollectionFollowUpDrawer({
   );
 
   return (
-    <div className="drawer-backdrop" role="presentation">
-      <aside className="drawer" aria-label={`${drawerTitle(mode, Boolean(initialFollowUp))} ${unitId}`}>
-        <div className="drawer-header">
-          <h2>{drawerTitle(mode, Boolean(initialFollowUp))} {unitId}</h2>
-          <button type="button" className="icon-button" onClick={onClose} title="Close">
-            <X size={17} />
-          </button>
-        </div>
-
+    <DetailDrawer open={open} title={`${drawerTitle(mode, Boolean(initialFollowUp))} ${unitId}`} description="Keep the next collection action explicit and assigned." onClose={onClose}>
         <form className="drawer-form" onSubmit={handleSubmit}>
+          <FormSection title={mode === "save" ? "Follow-up details" : `${drawerTitle(mode, Boolean(initialFollowUp))} note`}>
           {mode === "complete" ? (
             <label>
               <span>Completion Note</span>
@@ -153,6 +147,7 @@ export function CollectionFollowUpDrawer({
               </label>
             </>
           )}
+          </FormSection>
 
           {errors.length ? <ErrorList errors={errors} /> : null}
 
@@ -160,8 +155,7 @@ export function CollectionFollowUpDrawer({
             {submitLabel(mode, Boolean(initialFollowUp))}
           </button>
         </form>
-      </aside>
-    </div>
+    </DetailDrawer>
   );
 }
 

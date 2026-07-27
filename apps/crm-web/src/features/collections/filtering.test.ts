@@ -12,6 +12,7 @@ const baseFilters: CollectionFilters = {
   tower: "all",
   status: "all",
   funding: "all",
+  fundingDetail: "all",
   collectionStatus: "all",
   priority: "all",
   followUpBand: "all",
@@ -32,6 +33,8 @@ function row(overrides: Partial<CollectionWorklistRow>): CollectionWorklistRow {
     status_bucket: "sold",
     funding_raw: "Bank",
     funding_bucket: "bank",
+    lender_raw: "HDFC Bank",
+    loan_branch_raw: "Noida Sector 18",
     customer_display_name: "Sanjay Buyer",
     customer_name_masked: "S*****",
     customer_mobile_raw: "9999999999",
@@ -98,10 +101,11 @@ describe("collection filtering", () => {
   it("searches unit, customer, notes, and outcome", () => {
     const rows = [
       row({ unit_id: "K1-1001", customer_display_name: "Sanjay Buyer", customer_name_masked: "S*****", progress_note: "Initial call done" }),
-      row({ unit_id: "K2-201", customer_display_name: "Asha Buyer", customer_name_masked: "A*****", progress_note: "Needs escalation", latest_interaction_outcome: "dispute" }),
+      row({ unit_id: "K2-201", customer_display_name: "Asha Buyer", customer_name_masked: "A*****", customer_mobile_raw: "8888888888", progress_note: "Needs escalation", latest_interaction_outcome: "dispute" }),
       row({
         unit_id: "K3-301",
         customer_display_name: "Neha Buyer",
+        customer_mobile_raw: "7777777777",
         office_remark_count: 1,
         office_remarks: [
           {
@@ -121,6 +125,18 @@ describe("collection filtering", () => {
     expect(filterCollectionRows(rows, { ...baseFilters, search: "escalation" })).toHaveLength(1);
     expect(filterCollectionRows(rows, { ...baseFilters, search: "dispute" })).toHaveLength(1);
     expect(filterCollectionRows(rows, { ...baseFilters, search: "bank confirmation" }).map((item) => item.unit_id)).toEqual(["K3-301"]);
+    expect(filterCollectionRows(rows, { ...baseFilters, search: "999999" }).map((item) => item.unit_id)).toEqual(["K1-1001"]);
+    expect(filterCollectionRows(rows, { ...baseFilters, search: "HDFC" }).map((item) => item.unit_id)).toEqual(["K1-1001", "K2-201", "K3-301"]);
+  });
+
+  it("filters by funding type and lender or branch detail", () => {
+    const rows = [
+      row({ unit_id: "K1-hdfc", funding_bucket: "bank", lender_raw: "HDFC Bank", loan_branch_raw: "Noida" }),
+      row({ unit_id: "K1-bom", funding_bucket: "bank", lender_raw: "Bank of Maharashtra", loan_branch_raw: "Pune" }),
+      row({ unit_id: "K1-cash", funding_bucket: "cash", lender_raw: null, loan_branch_raw: null }),
+    ];
+
+    expect(filterCollectionRows(rows, { ...baseFilters, funding: "bank", fundingDetail: "Bank of Maharashtra" }).map((item) => item.unit_id)).toEqual(["K1-bom"]);
   });
 
   it("does not crash when searching rows from the older live worklist shape", () => {
@@ -235,5 +251,15 @@ describe("collection filtering", () => {
     ]);
 
     expect(sorted.map((item) => item.unit_id)).toEqual(["K1-overdue", "K1-urgent", "K1-quiet"]);
+  });
+
+  it("supports explicit lowest and highest balance sorts", () => {
+    const rows = [
+      row({ unit_id: "K1-low", ledger_balance_amount: 100 }),
+      row({ unit_id: "K1-high", ledger_balance_amount: 500 }),
+    ];
+
+    expect(sortCollectionRows(rows, new Date(), "balance_asc").map((item) => item.unit_id)).toEqual(["K1-low", "K1-high"]);
+    expect(sortCollectionRows(rows, new Date(), "balance_desc").map((item) => item.unit_id)).toEqual(["K1-high", "K1-low"]);
   });
 });

@@ -1,5 +1,10 @@
-import { RefreshCw } from "lucide-react";
+import { useState } from "react";
+import { ArrowLeft, CalendarPlus } from "lucide-react";
+import { Link } from "react-router-dom";
+import { EmptyState } from "../../components/ui/EmptyState";
+import { LoadingState } from "../../components/ui/LoadingState";
 import type { AppRole } from "../../lib/roles";
+import { canManageReceipts } from "../../lib/roles";
 import { compactText, formatCurrency, formatNumber } from "../../lib/format";
 import { ExpandableSection } from "../units/ExpandableSection";
 import { SourceTraceBlock } from "../units/SourceTraceBlock";
@@ -9,21 +14,23 @@ import { LedgerMiniTable } from "../units/LedgerMiniTable";
 import { StatusBadge } from "../units/StatusBadge";
 import { useLedgerUnitDetail } from "./api";
 import { ConstructionUnitVisibility } from "../construction/ConstructionUnitVisibility";
+import { ReceiptWorkflowDrawer } from "../receipts/ReceiptWorkflowDrawer";
 import type { LedgerUnitSummary } from "./types";
 
 type LedgerUnitPanelProps = {
   unit: LedgerUnitSummary | null;
   role: AppRole;
+  onBack?: () => void;
 };
 
-export function LedgerUnitPanel({ unit, role }: LedgerUnitPanelProps) {
+export function LedgerUnitPanel({ unit, role, onBack }: LedgerUnitPanelProps) {
   const detail = useLedgerUnitDetail(unit?.unit_id ?? null, role);
+  const [receiptOpen, setReceiptOpen] = useState(false);
 
   if (!unit) {
     return (
       <aside className="ledger-unit-panel empty">
-        <h2>Select a ledger row</h2>
-        <p>Choose a unit or ledger row to inspect its imported source data.</p>
+        <EmptyState compact title="Select a ledger row" description="Choose a unit or ledger row to inspect its ledger detail." />
       </aside>
     );
   }
@@ -38,6 +45,10 @@ export function LedgerUnitPanel({ unit, role }: LedgerUnitPanelProps) {
   return (
     <aside className="ledger-unit-panel">
       <header className="detail-header">
+        <button type="button" className="mobile-detail-back" onClick={onBack} aria-label="Back to ledger list">
+          <ArrowLeft size={16} />
+          Ledger list
+        </button>
         <div>
           <div className="title-row">
             <h2>{unit.unit_id}</h2>
@@ -47,15 +58,21 @@ export function LedgerUnitPanel({ unit, role }: LedgerUnitPanelProps) {
             Tower {unit.tower} / Floor {compactText(unit.floor_raw)} / {formatNumber(unit.super_area_sq_ft, " sq.ft.")}
           </p>
         </div>
+        <div className="detail-actions">
+          <Link className="secondary-button compact" to={`/units?unit=${encodeURIComponent(unit.unit_id)}`}>View Unit</Link>
+          {canManageReceipts(role) ? (
+            <button type="button" className="secondary-button compact" onClick={() => setReceiptOpen(true)}>
+              <CalendarPlus size={15} />
+              Record Receipt
+            </button>
+          ) : null}
+        </div>
       </header>
 
       {detail.isLoading ? (
-        <div className="loading-block">
-          <RefreshCw className="spin" size={18} />
-          Loading ledger detail
-        </div>
+        <LoadingState label="Loading ledger detail" compact />
       ) : detail.error ? (
-        <div className="form-error">{detail.error.message}</div>
+        <div className="form-error" role="alert">{detail.error.message}</div>
       ) : (
         <>
           <section className="metric-grid ledger-panel-metrics">
@@ -126,6 +143,11 @@ export function LedgerUnitPanel({ unit, role }: LedgerUnitPanelProps) {
           <SourceTraceBlock unit={unit} />
         </>
       )}
+      <ReceiptWorkflowDrawer
+        open={receiptOpen}
+        unitId={unit.unit_id}
+        onClose={() => setReceiptOpen(false)}
+      />
     </aside>
   );
 }

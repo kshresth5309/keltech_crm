@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { DetailDrawer } from "../../components/ui/DetailDrawer";
+import { FormSection } from "../../components/ui/FormSection";
 import { saveCollectionCaseUpdate, useCollectionAssignableUsers, useRefreshCollections } from "./api";
 import { createEmptyCaseUpdateDraft, validateCollectionCaseUpdateDraft } from "./collectionWorkflowModel";
 import type { CollectionCaseUpdateDraft, CollectionWorklistRow } from "./types";
@@ -56,16 +57,9 @@ export function CollectionProgressDrawer({ open, unit, onClose }: CollectionProg
   );
 
   return (
-    <div className="drawer-backdrop" role="presentation">
-      <aside className="drawer" aria-label={`Update collection progress for ${unit.unit_id}`}>
-        <div className="drawer-header">
-          <h2>Update Progress {unit.unit_id}</h2>
-          <button type="button" className="icon-button" onClick={onClose} title="Close">
-            <X size={17} />
-          </button>
-        </div>
-
+    <DetailDrawer open={open} title={`Update Progress ${unit.unit_id}`} description="Update collection ownership, state, promise and priority." onClose={onClose}>
         <form className="drawer-form" onSubmit={handleSubmit}>
+          <FormSection title="Collection state" description="Changes retain the existing collection update workflow.">
           <SelectField label="Status" value={draft.collectionStatus} onChange={(value) => update("collectionStatus", value as CollectionCaseUpdateDraft["collectionStatus"])} options={["open", "in_progress", "promise_to_pay", "dispute", "on_hold", "escalated", "resolved", "closed"]} />
           <SelectField label="Stage" value={draft.collectionStage} onChange={(value) => update("collectionStage", value as CollectionCaseUpdateDraft["collectionStage"])} options={["not_started", "contacted", "promise_received", "partial_payment", "payment_received", "disputed", "escalated", "on_hold", "closed"]} />
           <SelectField label="Priority" value={draft.priority} onChange={(value) => update("priority", value as CollectionCaseUpdateDraft["priority"])} options={["low", "normal", "high", "urgent"]} />
@@ -93,6 +87,7 @@ export function CollectionProgressDrawer({ open, unit, onClose }: CollectionProg
             <span>Progress Note</span>
             <textarea rows={4} value={draft.progressNote} onChange={(event) => update("progressNote", event.target.value)} />
           </label>
+          </FormSection>
 
           {errors.length ? <ErrorList errors={errors} /> : null}
 
@@ -100,8 +95,7 @@ export function CollectionProgressDrawer({ open, unit, onClose }: CollectionProg
             Save progress
           </button>
         </form>
-      </aside>
-    </div>
+    </DetailDrawer>
   );
 }
 
@@ -172,7 +166,7 @@ export function SelectField({
 
 export function ErrorList({ errors }: { errors: string[] }) {
   return (
-    <div className="form-error">
+    <div className="form-error" role="alert">
       {errors.map((error) => (
         <div key={error}>{error}</div>
       ))}

@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { compactText, formatCurrency, formatDate, formatNumber } from "../../lib/format";
 import { statusLabel, subStatusLabel } from "../units/ledger";
 import { StatusBadge } from "../units/StatusBadge";
@@ -10,11 +11,9 @@ type LedgerSummaryTableProps = {
 };
 
 export function LedgerSummaryTable({ rows, selectedUnitId, onSelect }: LedgerSummaryTableProps) {
-  if (!rows.length) return <div className="loading-block">No ledger units match the current filters</div>;
-
   return (
-    <div className="table-shell ledger-table-shell">
-      <table className="unit-table ledger-summary-table">
+    <div className="table-shell ledger-table-shell" role="region" aria-label="Ledger unit summary" tabIndex={0}>
+      <table className="unit-table data-table ledger-summary-table" data-density="compact">
         <thead>
           <tr>
             <th>Unit</th>
@@ -29,6 +28,7 @@ export function LedgerSummaryTable({ rows, selectedUnitId, onSelect }: LedgerSum
             <th className="numeric">Plan Rows</th>
             <th>Latest Receipt</th>
             <th>Source</th>
+            <th><span className="sr-only">Open details</span></th>
           </tr>
         </thead>
         <tbody>
@@ -36,9 +36,12 @@ export function LedgerSummaryTable({ rows, selectedUnitId, onSelect }: LedgerSum
             <tr
               key={row.unit_id}
               className={row.unit_id === selectedUnitId ? "selected" : undefined}
-              onClick={() => onSelect(row.unit_id)}
             >
-              <td className="strong">{row.unit_id}</td>
+              <td className="strong">
+                <button type="button" className="row-link-button" onClick={() => onSelect(row.unit_id)} aria-label={`View ledger details for ${row.unit_id}`}>
+                  {row.unit_id}
+                </button>
+              </td>
               <td>{row.tower}</td>
               <td>
                 <StatusBadge value={statusLabel(row.status_bucket)} />
@@ -58,6 +61,11 @@ export function LedgerSummaryTable({ rows, selectedUnitId, onSelect }: LedgerSum
               <td className="numeric">{row.payment_plan_row_count}</td>
               <td>{formatDate(row.latest_receipt_date)}</td>
               <td className="ledger-source-compact">{row.source_sheet}</td>
+              <td className="row-action-cell">
+                <button type="button" className="row-select-button" onClick={() => onSelect(row.unit_id)} aria-label={`Open ${row.unit_id}`}>
+                  <ChevronRight size={15} />
+                </button>
+              </td>
             </tr>
           ))}
         </tbody>

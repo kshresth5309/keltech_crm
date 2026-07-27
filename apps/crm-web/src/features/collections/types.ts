@@ -44,6 +44,7 @@ export type CollectionFilters = {
   tower: string;
   status: string;
   funding: string;
+  fundingDetail: string;
   collectionStatus: CollectionStatus | "all";
   priority: CollectionPriority | "all";
   followUpBand: FollowUpBand;
@@ -55,6 +56,8 @@ export type CollectionFilters = {
   assigneeUserId: string;
 };
 
+export type CollectionSort = "smart" | "pending_desc" | "pending_asc" | "balance_desc" | "balance_asc" | "status_asc" | "customer_asc" | "unit_asc";
+
 export type CollectionWorklistRow = {
   unit_id: string;
   tower: string;
@@ -63,6 +66,8 @@ export type CollectionWorklistRow = {
   status_bucket: string | null;
   funding_raw: string | null;
   funding_bucket: string | null;
+  lender_raw?: string | null;
+  loan_branch_raw?: string | null;
   customer_name_masked: string | null;
   customer_display_name: string | null;
   customer_mobile_raw: string | null;

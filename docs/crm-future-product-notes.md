@@ -34,6 +34,8 @@ started working locally. This is not an implementation plan yet.
    - Documents can be uploaded per unit.
    - Legal team can update progress.
    - CRM staff can view legal progress.
+   - First version can conserve server storage by attaching Google Drive links instead of uploading files directly.
+   - Document links should still be tracked per unit with category, title, URL, notes, status, owner/uploader, and audit history.
 
 5. Construction Milestone Progress Tracker
    - Checklist-driven tracker built from payment-plan milestone concepts.

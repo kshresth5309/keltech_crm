@@ -7,10 +7,22 @@ export type LedgerFilters = {
   tower: string;
   status: string;
   funding: string;
+  fundingDetail: string;
   balanceBand: BalanceBand;
 };
 
-export type LedgerUnitSummary = {
+export type LedgerSort = "unit_asc" | "balance_desc" | "balance_asc" | "status_asc" | "funding_asc" | "customer_asc";
+
+export type LedgerSearchMetadata = {
+  lender_raw?: string | null;
+  loan_branch_raw?: string | null;
+  customer_name_search?: string | null;
+  customer_mobile_search?: string | null;
+  customer_email_search?: string | null;
+  customer_city_search?: string | null;
+};
+
+export type LedgerUnitSummary = LedgerSearchMetadata & {
   id: string;
   import_batch_id: string | null;
   unit_id: string;
@@ -42,7 +54,7 @@ export type LedgerUnitSummary = {
   open_issue_count: number;
 };
 
-export type LedgerDemandRow = {
+export type LedgerDemandRow = LedgerSearchMetadata & {
   id: string;
   import_batch_id: string | null;
   unit_id: string;
@@ -64,7 +76,7 @@ export type LedgerDemandRow = {
   imported_at: string;
 };
 
-export type LedgerReceiptRow = {
+export type LedgerReceiptRow = LedgerSearchMetadata & {
   id: string;
   import_batch_id: string | null;
   unit_id: string;
@@ -91,7 +103,7 @@ export type LedgerReceiptRow = {
   imported_at: string;
 };
 
-export type LedgerPaymentPlanRow = {
+export type LedgerPaymentPlanRow = LedgerSearchMetadata & {
   id: string;
   import_batch_id: string | null;
   unit_id: string;

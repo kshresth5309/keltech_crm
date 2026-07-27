@@ -12,8 +12,8 @@ type UnitTableProps = {
 
 export function UnitTable({ units, selectedUnitId, onSelect }: UnitTableProps) {
   return (
-    <div className="table-shell">
-      <table className="unit-table">
+    <div className="table-shell" tabIndex={0} aria-label="Scrollable unit table">
+      <table className="unit-table data-table" data-density="compact">
         <thead>
           <tr>
             <th aria-label="Selected" />
@@ -35,9 +35,12 @@ export function UnitTable({ units, selectedUnitId, onSelect }: UnitTableProps) {
                 key={unit.unit_id}
                 className={selected ? "selected" : ""}
                 onClick={() => onSelect(unit.unit_id)}
+                aria-selected={selected}
               >
                 <td>
-                  {selected ? <CheckSquare size={16} /> : <Square size={16} />}
+                  <button type="button" className="row-select-button" aria-label={`Select unit ${unit.unit_id}`} aria-pressed={selected} onClick={(event) => { event.stopPropagation(); onSelect(unit.unit_id); }}>
+                    {selected ? <CheckSquare size={16} /> : <Square size={16} />}
+                  </button>
                 </td>
                 <td className="strong">{unit.unit_id}</td>
                 <td>{unit.tower}</td>

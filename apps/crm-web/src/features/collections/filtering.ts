@@ -1,5 +1,5 @@
 import type { PageSize } from "../units/filtering";
-import type { CollectionFilters, CollectionPriority, CollectionWorklistRow, FollowUpBand } from "./types";
+import type { CollectionFilters, CollectionPriority, CollectionSort, CollectionWorklistRow, FollowUpBand } from "./types";
 
 export function filterCollectionRows(
   rows: readonly CollectionWorklistRow[],
@@ -17,6 +17,12 @@ export function filterCollectionRows(
     ) {
       return false;
     }
+    if (
+      filters.fundingDetail !== "all" &&
+      ![row.lender_raw, row.loan_branch_raw, row.funding_raw].some(
+        (value) => normalize(value) === normalize(filters.fundingDetail),
+      )
+    ) return false;
     if (filters.collectionStatus !== "all" && row.collection_status !== filters.collectionStatus) return false;
     if (filters.priority !== "all" && row.priority !== filters.priority) return false;
     if (filters.ownerUserId !== "all" && row.owner_user_id !== filters.ownerUserId) return false;
@@ -29,8 +35,15 @@ export function filterCollectionRows(
   });
 }
 
-export function sortCollectionRows(rows: readonly CollectionWorklistRow[], now = new Date()) {
+export function sortCollectionRows(rows: readonly CollectionWorklistRow[], now = new Date(), sort: CollectionSort = "smart") {
   return [...rows].sort((left, right) => {
+    if (sort === "pending_desc") return collectionPendingAmount(right) - collectionPendingAmount(left) || compareText(left.unit_id, right.unit_id);
+    if (sort === "pending_asc") return collectionPendingAmount(left) - collectionPendingAmount(right) || compareText(left.unit_id, right.unit_id);
+    if (sort === "balance_desc") return compareNullableNumber(left.ledger_balance_amount, right.ledger_balance_amount, "desc") || compareText(left.unit_id, right.unit_id);
+    if (sort === "balance_asc") return compareNullableNumber(left.ledger_balance_amount, right.ledger_balance_amount, "asc") || compareText(left.unit_id, right.unit_id);
+    if (sort === "status_asc") return compareText(left.status_bucket ?? left.current_status_raw, right.status_bucket ?? right.current_status_raw) || compareText(left.unit_id, right.unit_id);
+    if (sort === "customer_asc") return compareText(left.customer_display_name ?? left.customer_name_masked, right.customer_display_name ?? right.customer_name_masked) || compareText(left.unit_id, right.unit_id);
+    if (sort === "unit_asc") return compareText(left.unit_id, right.unit_id);
     const triggerDelta = Number(right.construction_trigger_pending_count > 0) - Number(left.construction_trigger_pending_count > 0);
     if (triggerDelta) return triggerDelta;
 
@@ -157,6 +170,8 @@ function matchesSearch(row: CollectionWorklistRow, searchValue: string) {
     row.status_bucket,
     row.funding_raw,
     row.funding_bucket,
+    row.lender_raw,
+    row.loan_branch_raw,
     row.collection_status,
     row.collection_stage,
     row.priority,
@@ -196,4 +211,19 @@ function numericValue(value: number | string | null | undefined) {
   if (value === null || value === undefined || value === "") return null;
   const parsed = Number(String(value).replace(/,/g, ""));
   return Number.isFinite(parsed) ? parsed : null;
+}
+
+function compareNullableNumber(left: number | null, right: number | null, direction: "asc" | "desc") {
+  if (left === null && right === null) return 0;
+  if (left === null) return 1;
+  if (right === null) return -1;
+  return direction === "asc" ? left - right : right - left;
+}
+
+function compareText(left: string | null | undefined, right: string | null | undefined) {
+  const leftValue = (left ?? "").trim();
+  const rightValue = (right ?? "").trim();
+  if (!leftValue && rightValue) return 1;
+  if (leftValue && !rightValue) return -1;
+  return leftValue.localeCompare(rightValue, undefined, { numeric: true, sensitivity: "base" });
 }

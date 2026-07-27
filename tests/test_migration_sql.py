@@ -1102,6 +1102,29 @@ class MigrationSqlTests(unittest.TestCase):
         ]:
             self.assertNotIn(fragment, normalized)
 
+    def test_payment_plan_backfill_is_ledger_activity_safe(self):
+        sql_path = BASE_DIR / "supabase" / "migrations" / "20260726120000_payment_plan_data_backfill.sql"
+        self.assertTrue(sql_path.exists())
+        normalized = " ".join(sql_path.read_text(encoding="utf-8").lower().split())
+
+        self.assertIn("payment_plan_backfill_source", normalized)
+        self.assertIn("update public.payment_plan_milestones", normalized)
+        self.assertIn("insert into public.payment_plan_milestones", normalized)
+        self.assertIn("target.source_file = source.source_file", normalized)
+        self.assertIn("2) k2_customer ledger_hck_mf.xlsm", normalized)
+        self.assertNotIn("2) k2_customer ledger_hck_mf (2).xlsm", normalized)
+        self.assertNotIn("delete from public.payment_plan_milestones", normalized)
+        for protected_table in [
+            "demand_lines",
+            "receipt_lines",
+            "operational_payment_plan_lines",
+            "customers",
+            "bookings",
+        ]:
+            self.assertNotIn(f"update public.{protected_table}", normalized)
+            self.assertNotIn(f"insert into public.{protected_table}", normalized)
+            self.assertNotIn(f"delete from public.{protected_table}", normalized)
+
 
 if __name__ == "__main__":
     unittest.main()

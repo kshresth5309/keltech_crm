@@ -37,6 +37,19 @@ class ParserTests(unittest.TestCase):
         ledger_units = {ledger.unit_id for ledger in self.project.ledger_units}
         self.assertEqual(summary_units - ledger_units, set())
 
+    def test_k1_1003_payment_plan_matches_workbook_values(self):
+        rows = [
+            row
+            for row in self.project.payment_plan_milestones
+            if row.unit_id == "K1-1003" and 41 <= row.source_row <= 46
+        ]
+
+        self.assertEqual([row.due_percent for row in rows], [10, 50, 15, 10, 10, 5])
+        self.assertEqual(
+            [row.due_amount for row in rows],
+            [596500, 2982500, 894750, 596500, 596500, 560350],
+        )
+
 
 class ParserUnitExtractionTests(unittest.TestCase):
     def test_payment_plan_due_fields_are_parsed_from_ledger_rows(self):

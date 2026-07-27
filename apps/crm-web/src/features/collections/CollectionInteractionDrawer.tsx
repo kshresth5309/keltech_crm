@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { DetailDrawer } from "../../components/ui/DetailDrawer";
+import { FormSection } from "../../components/ui/FormSection";
 import { createCollectionInteraction, updateCollectionInteraction, useRefreshCollections } from "./api";
 import { createEmptyInteractionDraft, validateInteractionDraft } from "./collectionWorkflowModel";
 import { ErrorList, Field, SelectField } from "./CollectionProgressDrawer";
@@ -64,16 +65,9 @@ export function CollectionInteractionDrawer({
   }
 
   return (
-    <div className="drawer-backdrop" role="presentation">
-      <aside className="drawer" aria-label={`${isEdit ? "Edit" : "Record"} collection conversation for ${unitId}`}>
-        <div className="drawer-header">
-          <h2>{isEdit ? "Edit Conversation" : "Record Conversation"} {unitId}</h2>
-          <button type="button" className="icon-button" onClick={onClose} title="Close">
-            <X size={17} />
-          </button>
-        </div>
-
+    <DetailDrawer open={open} title={`${isEdit ? "Edit Conversation" : "Record Conversation"} ${unitId}`} description="Record the contact outcome and any resulting promise or follow-up." onClose={onClose}>
         <form className="drawer-form" onSubmit={handleSubmit}>
+          <FormSection title="Conversation details">
           <Field label="Contacted At" type="datetime-local" value={draft.contactedAt} onChange={(value) => update("contactedAt", value)} />
           <SelectField label="Channel" value={draft.channel} onChange={(value) => update("channel", value as CollectionInteractionDraft["channel"])} options={["phone", "whatsapp", "email", "sms", "office_visit", "site_visit", "other"]} />
           <SelectField label="Direction" value={draft.direction} onChange={(value) => update("direction", value as CollectionInteractionDraft["direction"])} options={["outbound", "inbound"]} />
@@ -94,6 +88,7 @@ export function CollectionInteractionDrawer({
             <span>Follow-up required</span>
           </label>
           <Field label="Suggested Follow-up" type="datetime-local" value={draft.suggestedFollowUpAt} onChange={(value) => update("suggestedFollowUpAt", value)} />
+          </FormSection>
 
           {errors.length ? <ErrorList errors={errors} /> : null}
 
@@ -101,8 +96,7 @@ export function CollectionInteractionDrawer({
             {isEdit ? "Save conversation" : "Record conversation"}
           </button>
         </form>
-      </aside>
-    </div>
+    </DetailDrawer>
   );
 }
 

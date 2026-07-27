@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { compactText, formatCurrency, formatDate, formatPercent } from "../../lib/format";
 import {
   demandBaseAmount,
@@ -35,11 +36,9 @@ type LedgerRowsTableProps = {
 };
 
 export function LedgerRowsTable({ tab, rows, selectedUnitId, onSelectUnit }: LedgerRowsTableProps) {
-  if (!rows.length) return <div className="loading-block">No ledger rows match the current filters</div>;
-
   return (
-    <div className="table-shell ledger-table-shell">
-      <table className="unit-table ledger-row-table">
+    <div className="table-shell ledger-table-shell" role="region" aria-label={`${tab} ledger rows`} tabIndex={0}>
+      <table className="unit-table data-table ledger-row-table" data-density="compact">
         <thead>
           <tr>
             <th>Unit</th>
@@ -51,6 +50,7 @@ export function LedgerRowsTable({ tab, rows, selectedUnitId, onSelectUnit }: Led
             {tab === "paymentPlan" ? <PaymentPlanHeader /> : null}
             <th>Source</th>
             <th>Source Values</th>
+            <th><span className="sr-only">Open details</span></th>
           </tr>
         </thead>
         <tbody>
@@ -58,9 +58,12 @@ export function LedgerRowsTable({ tab, rows, selectedUnitId, onSelectUnit }: Led
             <tr
               key={row.id}
               className={row.unit_id === selectedUnitId ? "selected" : undefined}
-              onClick={() => onSelectUnit(row.unit_id)}
             >
-              <td className="strong">{row.unit_id}</td>
+              <td className="strong">
+                <button type="button" className="row-link-button" onClick={() => onSelectUnit(row.unit_id)} aria-label={`View ledger details for ${row.unit_id}`}>
+                  {row.unit_id}
+                </button>
+              </td>
               <td>{row.tower}</td>
               <td>
                 <StatusBadge value={statusLabel(row.status_bucket)} />
@@ -71,6 +74,11 @@ export function LedgerRowsTable({ tab, rows, selectedUnitId, onSelectUnit }: Led
               {tab === "paymentPlan" ? <PaymentPlanCells row={row as LedgerPaymentPlanRow} /> : null}
               <td className="ledger-source-cell">{ledgerSource(row)}</td>
               <td className="ledger-source-values-cell">{formatRawValues(row.raw_values)}</td>
+              <td className="row-action-cell">
+                <button type="button" className="row-select-button" onClick={() => onSelectUnit(row.unit_id)} aria-label={`Open ${row.unit_id}`}>
+                  <ChevronRight size={15} />
+                </button>
+              </td>
             </tr>
           ))}
         </tbody>

@@ -1,5 +1,6 @@
 import { FormEvent, useEffect, useState } from "react";
-import { X } from "lucide-react";
+import { DetailDrawer } from "../../components/ui/DetailDrawer";
+import { FormSection } from "../../components/ui/FormSection";
 import { createOperationalReceipt, updateOperationalReceipt, useRefreshReceiptWorkflow } from "./api";
 import { createEmptyReceiptDraft, validateReceiptDraft } from "./receiptWorkflowModel";
 import type { ReceiptWorkflowDraft } from "./types";
@@ -57,16 +58,9 @@ export function ReceiptWorkflowDrawer({ open, unitId, initialDraft, onClose }: R
   }
 
   return (
-    <div className="drawer-backdrop" role="presentation">
-      <aside className="drawer" aria-label={`${isEdit ? "Edit receipt" : "Add receipt"} ${unitId}`}>
-        <div className="drawer-header">
-          <h2>{isEdit ? "Edit Receipt" : "Add Receipt"} {unitId}</h2>
-          <button type="button" className="icon-button" onClick={onClose} title="Close">
-            <X size={17} />
-          </button>
-        </div>
-
+    <DetailDrawer open={open} title={`${isEdit ? "Edit Receipt" : "Record Receipt"} ${unitId}`} description="Record the operational receipt without changing ledger calculations." onClose={onClose}>
         <form className="drawer-form" onSubmit={handleSubmit}>
+          <FormSection title="Receipt details">
           <Field
             label="Receipt Date"
             type="date"
@@ -109,9 +103,10 @@ export function ReceiptWorkflowDrawer({ open, unitId, initialDraft, onClose }: R
               onChange={(event) => update("receiptNote", event.target.value)}
             />
           </label>
+          </FormSection>
 
           {errors.length ? (
-            <div className="form-error">
+            <div className="form-error" role="alert">
               {errors.map((error) => (
                 <div key={error}>{error}</div>
               ))}
@@ -119,11 +114,10 @@ export function ReceiptWorkflowDrawer({ open, unitId, initialDraft, onClose }: R
           ) : null}
 
           <button type="submit" className="primary-button" disabled={saving}>
-            {isEdit ? "Save receipt" : "Add receipt"}
+            {isEdit ? "Save receipt" : "Record receipt"}
           </button>
         </form>
-      </aside>
-    </div>
+    </DetailDrawer>
   );
 }
 

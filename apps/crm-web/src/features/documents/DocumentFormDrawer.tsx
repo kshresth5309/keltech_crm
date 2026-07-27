@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
-import { ExternalLink, Save, X } from "lucide-react";
+import { ExternalLink, Save } from "lucide-react";
+import { DetailDrawer } from "../../components/ui/DetailDrawer";
+import { FormSection } from "../../components/ui/FormSection";
 import type { UnitRow } from "../units/types";
 import { saveDocument, useRefreshDocuments } from "./api";
 import { documentCategoryLabels, isGoogleDocumentUrl, validateDocumentDraft } from "./documentModel";
@@ -54,13 +56,9 @@ export function DocumentFormDrawer({ open, initialDraft, units, lockUnit = false
   }
 
   return (
-    <div className="drawer-backdrop" role="presentation">
-      <aside className="drawer document-form-drawer" aria-label={draft.documentId ? "Edit document" : "Add document"}>
-        <div className="drawer-header">
-          <div><h2>{draft.documentId ? "Edit document" : "Add document"}</h2><p>Store a Google Drive link; no file is uploaded to the CRM.</p></div>
-          <button type="button" className="icon-button" aria-label="Close" onClick={onClose}><X size={18} /></button>
-        </div>
+    <DetailDrawer open={open} title={draft.documentId ? "Edit document" : "Add document"} description="Store a Google Drive link; no file is uploaded to the CRM." onClose={onClose}>
         <form className="drawer-form" onSubmit={submit}>
+          <FormSection title="Document link" description="Choose the unit and record the current document lifecycle state.">
           <UnitSearchField
             label="Unit"
             value={draft.unitId}
@@ -83,10 +81,10 @@ export function DocumentFormDrawer({ open, initialDraft, units, lockUnit = false
             </select>
           </label>
           <label><span>Notes (optional)</span><textarea maxLength={1000} rows={4} value={draft.notes} onChange={(event) => setDraft((current) => ({ ...current, notes: event.target.value }))} placeholder="Short context only" /></label>
-          {error ? <div className="form-error">{error}</div> : null}
+          </FormSection>
+          {error ? <div className="form-error" role="alert">{error}</div> : null}
           <div className="drawer-actions"><button type="button" className="secondary-button" onClick={onClose}>Cancel</button><button type="submit" className="primary-button" disabled={saving}><Save size={16} /> {saving ? "Saving" : "Save document"}</button></div>
         </form>
-      </aside>
-    </div>
+    </DetailDrawer>
   );
 }

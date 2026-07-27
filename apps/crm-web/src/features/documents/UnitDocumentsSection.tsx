@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { ExternalLink, FileText, Pencil, Plus, Trash2 } from "lucide-react";
+import { ConfirmDialog } from "../../components/ui/ConfirmDialog";
 import type { AppRole } from "../../lib/roles";
 import { canContributeDocuments, canViewDocuments } from "../../lib/roles";
 import { compactText } from "../../lib/format";
@@ -16,15 +17,16 @@ export function UnitDocumentsSection({ unit, role }: { unit: UnitRow; role: AppR
   const refresh = useRefreshDocuments();
   const [draft, setDraft] = useState<DocumentDraft | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [deleteCandidate, setDeleteCandidate] = useState<{ id: string; title: string } | null>(null);
 
   if (!canView) return null;
 
   async function requestDelete(documentId: string) {
-    if (!window.confirm("Send this document deletion request to Admin/Management for approval?")) return;
     setError(null);
     try {
       await requestDocumentDeletion(documentId);
       await refresh();
+      setDeleteCandidate(null);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to request deletion.");
     }
@@ -44,7 +46,7 @@ export function UnitDocumentsSection({ unit, role }: { unit: UnitRow; role: AppR
               <div className="document-row-actions">
                 <a className="small-action" href={row.document_url} target="_blank" rel="noreferrer"><ExternalLink size={13} /> Open</a>
                 {canContribute && row.document_status !== "archived" ? <button type="button" className="small-action" onClick={() => setDraft(createDocumentDraft(row))}><Pencil size={13} /> Edit</button> : null}
-                {canContribute && row.document_status !== "archived" && row.deletion_request_status !== "pending" ? <button type="button" className="small-action danger" onClick={() => requestDelete(row.document_id)}><Trash2 size={13} /> Request deletion</button> : null}
+                {canContribute && row.document_status !== "archived" && row.deletion_request_status !== "pending" ? <button type="button" className="small-action danger" onClick={() => setDeleteCandidate({ id: row.document_id, title: row.title })}><Trash2 size={13} /> Request deletion</button> : null}
               </div>
             </article>
           ))}
@@ -52,6 +54,7 @@ export function UnitDocumentsSection({ unit, role }: { unit: UnitRow; role: AppR
       )}
       {error ? <div className="form-error">{error}</div> : null}
       {draft ? <DocumentFormDrawer open initialDraft={draft} units={[unit]} lockUnit onClose={() => setDraft(null)} /> : null}
+      <ConfirmDialog open={Boolean(deleteCandidate)} title="Request document deletion" description={`Send “${deleteCandidate?.title ?? "this document"}” to Admin/Management for deletion approval?`} confirmLabel="Request deletion" destructive onClose={() => setDeleteCandidate(null)} onConfirm={() => { if (deleteCandidate) void requestDelete(deleteCandidate.id); }} />
     </section>
   );
 }

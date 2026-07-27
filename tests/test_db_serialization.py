@@ -4,7 +4,7 @@ from datetime import date, datetime
 from unittest.mock import patch
 
 from keltech_importer.db import _json, load_project
-from keltech_importer.models import PaymentPlanMilestone, ProjectData
+from keltech_importer.models import LedgerUnit, PaymentPlanMilestone, ProjectData, SummaryUnit
 
 
 class DatabaseSerializationTests(unittest.TestCase):
@@ -56,6 +56,34 @@ class DatabaseSerializationTests(unittest.TestCase):
         self.assertIn("milestone_bucket", normalized)
         self.assertIn("due_percent", normalized)
         self.assertIn("due_amount", normalized)
+
+    def test_unit_insert_uses_ledger_unit_type(self):
+        project = ProjectData(
+            summary_units=[
+                SummaryUnit(
+                    unit_id="K3-001", tower="K3", source_file="ledger.xlsm",
+                    source_sheet="Summary", source_row=5, raw_flat_no="001",
+                )
+            ],
+            ledger_units=[
+                LedgerUnit(
+                    unit_id="K3-001", tower="K3", source_file="ledger.xlsm",
+                    raw_sheet_name="K3-001", source_sheet="K3-001", unit_type="3BHK - Type 2",
+                )
+            ],
+        )
+        psycopg = FakePsycopg()
+
+        with patch("keltech_importer.db._require_psycopg", return_value=psycopg):
+            load_project(project, [], "postgres://example")
+
+        unit_insert = next(
+            (sql, params)
+            for sql, params in psycopg.connection.cursor_instance.executions
+            if "insert into public.units" in sql
+        )
+        self.assertIn("unit_type_raw", " ".join(unit_insert[0].lower().split()))
+        self.assertIn("3BHK - Type 2", unit_insert[1])
 
 
 class FakePsycopg:

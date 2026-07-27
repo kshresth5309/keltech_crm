@@ -10,6 +10,12 @@ export type UnitRow = {
   status_bucket: string | null;
   funding_raw: string | null;
   funding_bucket: string | null;
+  lender_raw?: string | null;
+  loan_branch_raw?: string | null;
+  customer_name_search?: string | null;
+  customer_mobile_search?: string | null;
+  customer_email_search?: string | null;
+  customer_city_search?: string | null;
   area_bba_sq_ft: number | null;
   diff_area_sq_ft: number | null;
   super_area_sq_ft: number | null;
@@ -33,7 +39,13 @@ export type UnitFilters = {
   tower: string;
   status: string;
   floor: string;
+  funding: string;
+  fundingDetail: string;
+  unitType: string;
+  balanceBand: "all" | "positive" | "negative" | "zeroOrBlank";
 };
+
+export type UnitSort = "unit_asc" | "balance_desc" | "balance_asc" | "status_asc" | "funding_asc" | "customer_asc";
 
 export type BookingRow = {
   id: string;

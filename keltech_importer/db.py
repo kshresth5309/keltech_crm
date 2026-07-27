@@ -68,11 +68,13 @@ def load_project(project: ProjectData, issues: list[ImportIssue], database_url: 
                     ),
                 )
 
+            ledger_by_unit = project.ledger_by_unit()
             for unit in project.summary_units:
+                ledger_unit = ledger_by_unit.get(unit.unit_id)
                 cur.execute(
                     """
                     insert into public.units (
-                        import_batch_id, unit_id, tower, floor_raw, raw_flat_no,
+                        import_batch_id, unit_id, tower, floor_raw, raw_flat_no, unit_type_raw,
                         current_status_raw, status_bucket, funding_raw, funding_bucket,
                         area_bba_sq_ft, diff_area_sq_ft, super_area_sq_ft, price_psf,
                         total_due_with_tax, amount_received_with_tax, balance_amount,
@@ -81,7 +83,7 @@ def load_project(project: ProjectData, issues: list[ImportIssue], database_url: 
                     )
                     values (
                         %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
-                        %s, %s, %s, %s, %s, %s, %s, %s, %s
+                        %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
                     )
                     on conflict (unit_id) do update set
                         import_batch_id = excluded.import_batch_id,
@@ -89,6 +91,7 @@ def load_project(project: ProjectData, issues: list[ImportIssue], database_url: 
                         status_bucket = excluded.status_bucket,
                         funding_raw = excluded.funding_raw,
                         funding_bucket = excluded.funding_bucket,
+                        unit_type_raw = excluded.unit_type_raw,
                         total_due_with_tax = excluded.total_due_with_tax,
                         amount_received_with_tax = excluded.amount_received_with_tax,
                         balance_amount = excluded.balance_amount,
@@ -102,6 +105,7 @@ def load_project(project: ProjectData, issues: list[ImportIssue], database_url: 
                         unit.tower,
                         unit.floor,
                         unit.raw_flat_no,
+                        ledger_unit.unit_type if ledger_unit else None,
                         unit.status_raw,
                         unit.status_bucket,
                         unit.funding_raw,

@@ -50,7 +50,7 @@ python -m keltech_importer import --dry-run
 - Summary units: `360`
 - Normalized ledger units: `360`
 - Charge lines: `1437`
-- Payment plan milestones: `3452`
+- Payment plan milestones: `3554`
 - Demand lines: `2150`
 - Receipt lines: `2096`
 - Office remarks: `714`
