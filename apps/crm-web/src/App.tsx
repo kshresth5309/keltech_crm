@@ -13,6 +13,7 @@ import { NotificationsPage } from "./features/notifications/NotificationsPage";
 import { DocumentsPage } from "./features/documents/DocumentsPage";
 import { DocumentGeneratorPage } from "./features/document-generator/DocumentGeneratorPage";
 import { DemandGeneratorPage } from "./features/document-generator/DemandGeneratorPage";
+import { HistoryPage } from "./features/history/HistoryPage";
 
 export default function App() {
   return (
@@ -28,6 +29,7 @@ export default function App() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/units" element={<UnitsPage />} />
           <Route path="/ledger" element={<LedgerPage />} />
+          <Route path="/history" element={<HistoryPage />} />
           <Route path="/collections" element={<CollectionPage />} />
           <Route path="/construction" element={<ConstructionPage />} />
           <Route path="/notifications" element={<NotificationsPage />} />

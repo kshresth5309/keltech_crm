@@ -6,6 +6,43 @@ BASE_DIR = Path(__file__).resolve().parents[1]
 
 
 class MigrationSqlTests(unittest.TestCase):
+    def test_unified_history_is_invoker_read_only_redacted_and_source_backed(self):
+        sql_path = BASE_DIR / "supabase" / "migrations" / "20260726170000_unified_version_history.sql"
+        self.assertTrue(sql_path.exists())
+        normalized = " ".join(sql_path.read_text(encoding="utf-8").lower().split())
+
+        self.assertIn("create or replace view public.unified_history with (security_invoker = true)", normalized)
+        self.assertIn("crm_private.redact_history_value", normalized)
+        self.assertIn("security invoker", normalized)
+        self.assertIn("revoke all on table public.unified_history from public, anon, authenticated", normalized)
+        self.assertIn("grant select on table public.unified_history to authenticated", normalized)
+        self.assertNotIn("create table public.unified_history", normalized)
+        self.assertNotIn("grant insert", normalized)
+        self.assertNotIn("grant update", normalized)
+        self.assertNotIn("grant delete", normalized)
+
+        for source in [
+            "status_history", "crm_change_log", "operational_booking_history",
+            "operational_payment_plan_version_history", "operational_receipt_history",
+            "collection_case_history", "collection_interaction_history",
+            "collection_follow_up_history", "construction_progress_history",
+            "construction_milestone_versions", "construction_payment_plan_link_versions",
+            "collection_construction_trigger_disposition_versions", "unit_document_history",
+            "unit_document_deletion_requests", "generated_document_history",
+            "operational_demand_events", "demand_receipt_allocation_versions",
+            "document_template_versions", "document_generation_constant_versions",
+            "document_bank_account_versions",
+        ]:
+            self.assertIn(source, normalized)
+
+        for forbidden in [
+            "update public.status_history", "delete from public.status_history",
+            "update public.crm_change_log", "delete from public.crm_change_log",
+            "insert into public.status_history", "insert into public.crm_change_log",
+            "update public.generated_document_versions", "delete from public.generated_document_versions",
+        ]:
+            self.assertNotIn(forbidden, normalized)
+
     def test_document_autofill_financial_recovery_is_guarded_labelled_and_non_destructive(self):
         sql_path = BASE_DIR / "supabase" / "migrations" / "20260716174317_document_autofill_financial_recovery_v2.sql"
         self.assertTrue(sql_path.exists())
