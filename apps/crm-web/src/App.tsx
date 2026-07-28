@@ -1,20 +1,56 @@
+import { lazy, Suspense, type ReactNode } from "react";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { LoginPage } from "./features/auth/LoginPage";
 import { SetPasswordPage } from "./features/auth/SetPasswordPage";
 import { isPasswordSetupPending } from "./features/auth/authFlow";
 import { ProtectedRoute } from "./features/auth/ProtectedRoute";
 import { AppShell } from "./features/layout/AppShell";
-import { CollectionPage } from "./features/collections/CollectionPage";
-import { DashboardPage } from "./features/dashboard/DashboardPage";
-import { LedgerPage } from "./features/ledger/LedgerPage";
-import { UnitsPage } from "./features/units/UnitsPage";
-import { ConstructionPage } from "./features/construction/ConstructionPage";
-import { NotificationsPage } from "./features/notifications/NotificationsPage";
-import { DocumentsPage } from "./features/documents/DocumentsPage";
-import { DocumentGeneratorPage } from "./features/document-generator/DocumentGeneratorPage";
-import { DemandGeneratorPage } from "./features/document-generator/DemandGeneratorPage";
-import { HistoryPage } from "./features/history/HistoryPage";
-import { AdminPage } from "./features/admin/AdminPage";
+
+const CollectionPage = lazy(() =>
+  import("./features/collections/CollectionPage").then((module) => ({ default: module.CollectionPage })),
+);
+const DashboardPage = lazy(() =>
+  import("./features/dashboard/DashboardPage").then((module) => ({ default: module.DashboardPage })),
+);
+const LedgerPage = lazy(() =>
+  import("./features/ledger/LedgerPage").then((module) => ({ default: module.LedgerPage })),
+);
+const UnitsPage = lazy(() =>
+  import("./features/units/UnitsPage").then((module) => ({ default: module.UnitsPage })),
+);
+const ConstructionPage = lazy(() =>
+  import("./features/construction/ConstructionPage").then((module) => ({ default: module.ConstructionPage })),
+);
+const NotificationsPage = lazy(() =>
+  import("./features/notifications/NotificationsPage").then((module) => ({ default: module.NotificationsPage })),
+);
+const DocumentsPage = lazy(() =>
+  import("./features/documents/DocumentsPage").then((module) => ({ default: module.DocumentsPage })),
+);
+const DocumentGeneratorPage = lazy(() =>
+  import("./features/document-generator/DocumentGeneratorPage").then((module) => ({
+    default: module.DocumentGeneratorPage,
+  })),
+);
+const DemandGeneratorPage = lazy(() =>
+  import("./features/document-generator/DemandGeneratorPage").then((module) => ({
+    default: module.DemandGeneratorPage,
+  })),
+);
+const HistoryPage = lazy(() =>
+  import("./features/history/HistoryPage").then((module) => ({ default: module.HistoryPage })),
+);
+const AdminPage = lazy(() =>
+  import("./features/admin/AdminPage").then((module) => ({ default: module.AdminPage })),
+);
+
+function routeContent(content: ReactNode) {
+  return (
+    <Suspense fallback={<div className="auth-state" role="status">Loading workspace</div>}>
+      {content}
+    </Suspense>
+  );
+}
 
 export default function App() {
   return (
@@ -27,17 +63,17 @@ export default function App() {
             index
             element={<Navigate to={isPasswordSetupPending() ? "/auth/set-password" : "/units"} replace />}
           />
-          <Route path="/dashboard" element={<DashboardPage />} />
-          <Route path="/units" element={<UnitsPage />} />
-          <Route path="/ledger" element={<LedgerPage />} />
-          <Route path="/history" element={<HistoryPage />} />
-          <Route path="/collections" element={<CollectionPage />} />
-          <Route path="/construction" element={<ConstructionPage />} />
-          <Route path="/notifications" element={<NotificationsPage />} />
-          <Route path="/documents" element={<DocumentsPage />} />
-          <Route path="/document-generator" element={<DocumentGeneratorPage />} />
-          <Route path="/document-generator/demand" element={<DemandGeneratorPage />} />
-          <Route path="/admin/users" element={<AdminPage />} />
+          <Route path="/dashboard" element={routeContent(<DashboardPage />)} />
+          <Route path="/units" element={routeContent(<UnitsPage />)} />
+          <Route path="/ledger" element={routeContent(<LedgerPage />)} />
+          <Route path="/history" element={routeContent(<HistoryPage />)} />
+          <Route path="/collections" element={routeContent(<CollectionPage />)} />
+          <Route path="/construction" element={routeContent(<ConstructionPage />)} />
+          <Route path="/notifications" element={routeContent(<NotificationsPage />)} />
+          <Route path="/documents" element={routeContent(<DocumentsPage />)} />
+          <Route path="/document-generator" element={routeContent(<DocumentGeneratorPage />)} />
+          <Route path="/document-generator/demand" element={routeContent(<DemandGeneratorPage />)} />
+          <Route path="/admin/users" element={routeContent(<AdminPage />)} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/units" replace />} />

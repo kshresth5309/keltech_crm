@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import json
 from dataclasses import asdict
-from datetime import date, datetime, time
+from datetime import date, datetime, time, timezone
 from typing import Any
 
 from .models import ImportIssue, ProjectData
@@ -31,7 +31,7 @@ def _json(value: Any) -> str:
 
 def load_project(project: ProjectData, issues: list[ImportIssue], database_url: str) -> dict[str, Any]:
     psycopg = _require_psycopg()
-    started_at = datetime.utcnow().isoformat(timespec="seconds") + "Z"
+    started_at = datetime.now(timezone.utc).isoformat(timespec="seconds").replace("+00:00", "Z")
 
     with psycopg.connect(database_url) as conn:
         with conn.cursor() as cur:
