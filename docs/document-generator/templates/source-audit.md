@@ -10,7 +10,7 @@ Both supplied DOCX examples are one-page A4 letters with a recipient block, subj
 
 ## Final reminder
 
-The legacy `.doc` could not be reliably rendered by the available converter. Recoverable text showed references to a demand letter and reminders, a seven-day payment request, contractual remedies, a bank block, and a signatory. The source also contained a delayed-payment-interest clause; that clause is intentionally excluded from candidate version 2 following the user-approved no-interest rule. The modern candidate uses the shared letter layout. Legal review is mandatory.
+The legacy `.doc` could not be reliably rendered by the available converter. Recoverable text showed references to a demand letter and reminders, a seven-day payment request, contractual remedies, a bank block, and a signatory. The source also contained a delayed-payment-interest clause; that clause is intentionally excluded from approved version 2 following the user-approved no-interest rule. The current version uses the shared approved letter layout.
 
 ## Payment receipt
 
