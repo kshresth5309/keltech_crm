@@ -1,21 +1,17 @@
 import { useEffect, useState } from "react";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import {
-  AlertTriangle,
   BarChart3,
   BellRing,
   Building2,
-  ClipboardList,
   HardHat,
   Database,
   FileText,
   Files,
   FolderOpen,
-  Gavel,
   History,
   LogOut,
   Menu,
-  Settings,
   Users,
   X,
 } from "lucide-react";
@@ -28,18 +24,12 @@ const navItems = [
   { label: "Units", path: "/units", icon: Building2 },
   { label: "Ledger", path: "/ledger", icon: FileText },
   { label: "History", path: "/history", icon: History },
-  { label: "Issues", path: "/units?focus=issues", icon: AlertTriangle },
   { label: "Collections", path: "/collections", icon: Database, requiresCollections: true },
   { label: "Notifications", path: "/notifications", icon: BellRing, requiresNotifications: true },
   { label: "Construction", path: "/construction", icon: HardHat, requiresConstruction: true },
-  { label: "Legal", path: "/units?focus=legal", icon: Gavel },
-  { label: "Tasks", path: "/units?focus=tasks", icon: ClipboardList },
   { label: "Documents", path: "/documents", icon: FolderOpen, requiresDocuments: true },
   { label: "Document Generator", path: "/document-generator", icon: Files, requiresDocumentGenerator: true },
-  { label: "Reports", path: "/units?focus=reports", icon: BarChart3 },
-  { label: "Master Data", path: "/units?focus=master", icon: FileText },
   { label: "Users & Roles", path: "/admin/users", icon: Users, requiresAdmin: true },
-  { label: "Settings", path: "/units?focus=settings", icon: Settings },
 ];
 
 function currentLocation(pathname: string) {

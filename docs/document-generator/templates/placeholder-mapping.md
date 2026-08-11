@@ -67,4 +67,4 @@ The editor stores `bank.account_version_id`. A database trigger copies these can
 
 ## Approval gates
 
-The templates remain candidate versions. Draft DOCX merging is available for internal review. Net demand uses cumulative tax-inclusive dues through the current milestone less realised receipts, floored at zero; excess receipts remain advance credit and no interest is charged. GST/component allocation remains editable and review-required. Document numbering, legal approval, approved signatory data, issuance, and merged-output visual QA remain blocked.
+The current template wording and layout are approved. Net demand uses cumulative tax-inclusive dues through the current milestone less realised receipts, floored at zero; excess receipts remain advance credit and no interest is charged. GST/component allocation remains editable and review-required. Document numbering, signatory data, issuance, and merged-output verification remain controlled by the CRM workflow.
