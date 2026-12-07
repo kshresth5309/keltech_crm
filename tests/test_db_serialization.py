@@ -8,6 +8,15 @@ from keltech_importer.models import LedgerUnit, PaymentPlanMilestone, ProjectDat
 
 
 class DatabaseSerializationTests(unittest.TestCase):
+    def test_initial_import_refuses_populated_database_before_inserts(self):
+        psycopg = FakePsycopg(has_units=True)
+        with patch("keltech_importer.db._require_psycopg", return_value=psycopg):
+            with self.assertRaisesRegex(RuntimeError, "initial load"):
+                load_project(ProjectData(), [], "postgres://example")
+
+        executions = psycopg.connection.cursor_instance.executions
+        self.assertFalse(any("insert into" in sql.lower() for sql, _ in executions))
+
     def test_json_helper_serializes_excel_date_values_for_jsonb(self):
         payload = {
             "c1": datetime(2026, 7, 2, 10, 30, 0),
@@ -87,16 +96,16 @@ class DatabaseSerializationTests(unittest.TestCase):
 
 
 class FakePsycopg:
-    def __init__(self):
-        self.connection = FakeConnection()
+    def __init__(self, has_units=False):
+        self.connection = FakeConnection(has_units)
 
     def connect(self, _database_url):
         return self.connection
 
 
 class FakeConnection:
-    def __init__(self):
-        self.cursor_instance = FakeCursor()
+    def __init__(self, has_units):
+        self.cursor_instance = FakeCursor(has_units)
 
     def __enter__(self):
         return self
@@ -112,8 +121,9 @@ class FakeConnection:
 
 
 class FakeCursor:
-    def __init__(self):
+    def __init__(self, has_units):
         self.executions = []
+        self.has_units = has_units
 
     def __enter__(self):
         return self
@@ -125,6 +135,8 @@ class FakeCursor:
         self.executions.append((sql, params))
 
     def fetchone(self):
+        if "select exists" in self.executions[-1][0].lower():
+            return (self.has_units,)
         return ["00000000-0000-0000-0000-000000000000"]
 
 
