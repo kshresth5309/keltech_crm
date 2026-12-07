@@ -67,3 +67,23 @@ combined. Review whether each percentage is applicable or needs a source fix.
 The existing database loader is an initial-load operation. It upserts units
 and inserts related rows, which would duplicate imported transactions if
 rerun against an existing database.
+
+## Rehearsal And Apply
+
+Prepare private snapshots with
+`python -m keltech_importer.refresh <workbook-folder> data/rehearsal/december.json`
+and the same command for `july.json` using the original workbooks. The
+rehearsal also reads `linked.json`, the private production payment-plan
+reference inventory with unit ID, source row, and milestone label.
+Install PGlite 0.6.2 in `data/rehearsal` and run
+`node scripts/rehearse-december-ledger-refresh.mjs` to verify the transaction.
+Keep these files out of Git and outside public hosting.
+
+The release owner loads the December snapshot as one JSONB row in a temp
+table called `ledger_refresh_input` in the same transaction as
+`scripts/refresh-december-ledgers.sql`. The script aborts on changed
+inventory, import counts, or operational dependencies. It copies the old
+imported records into the restricted `keltech_ledger_backup_20261207`
+schema before replacing the active snapshot. Verify the new completed
+batch, imported row counts, retained links, and restricted backup access
+after commit.
