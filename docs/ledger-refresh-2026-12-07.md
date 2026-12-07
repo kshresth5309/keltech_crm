@@ -87,3 +87,11 @@ imported records into the restricted `keltech_ledger_backup_20261207`
 schema before replacing the active snapshot. Verify the new completed
 batch, imported row counts, retained links, and restricted backup access
 after commit.
+
+For the direct connection, set `SUPABASE_DATABASE_URL` locally and use the
+Keltech Supabase CA certificate. Run
+`python scripts/apply_december_ledger_refresh.py data/rehearsal/december.json --ca-cert <certificate>`
+for a rollback-only rehearsal against the target. Use the same command with
+`--apply` as the release owner to commit after the rehearsal and release
+checks pass. The script verifies TLS and does not print credentials or
+workbook records.

@@ -97,6 +97,7 @@ begin
     foreach table_name in array table_names loop
         execute format('create table keltech_ledger_backup_20261207.%1$I as select * from public.%1$I', table_name);
         execute format('revoke all on keltech_ledger_backup_20261207.%I from public, anon, authenticated, service_role', table_name);
+        execute format('alter table keltech_ledger_backup_20261207.%I enable row level security', table_name);
     end loop;
 
     insert into public.import_batches (status, source_system, notes)
