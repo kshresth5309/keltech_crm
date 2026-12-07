@@ -3,6 +3,7 @@ from __future__ import annotations
 import warnings
 import re
 from collections import defaultdict
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
@@ -34,6 +35,13 @@ from .normalization import (
 
 warnings.filterwarnings("ignore", category=UserWarning)
 
+SUMMARY_HEADER_ALIASES = {
+    "Current Status": "Unit Current Status",
+    "Balance Amount": "Balance Due Amount",
+    "BSP Due %": "BSP Due % (As per Payment Plan)",
+    "Total Received %": "Total Received % Agast. BSP Due",
+}
+
 
 def header_columns(ws, header_row: int = 4) -> tuple[dict[int, str], dict[str, list[int]]]:
     headers: dict[int, str] = {}
@@ -63,10 +71,16 @@ def cell_by_label(ws, by_label: dict[str, list[int]], row: int, label: str) -> A
 def extract_summary_rows(wb, source_file: str, tower: str) -> list[SummaryUnit]:
     ws = wb["Summary"]
     _, by_label = header_columns(ws)
+    flat_col = first_col(by_label, "Flat No.")
+    if flat_col is None:
+        raise RuntimeError(f"{source_file}: Summary is missing the Flat No. column")
+    for label, alias in SUMMARY_HEADER_ALIASES.items():
+        if alias in by_label:
+            by_label.setdefault(label, by_label[alias])
     rows: list[SummaryUnit] = []
 
     for row in range(5, ws.max_row + 1):
-        flat = clean(ws.cell(row, 3).value)
+        flat = clean(ws.cell(row, flat_col).value)
         if flat is None:
             continue
 
@@ -445,6 +459,8 @@ def parse_project(base_dir: str | Path) -> ProjectData:
     base_path = Path(base_dir)
     combined = ProjectData()
     for config in LEDGER_FILES:
+        if config.tower == "K1" and not (base_path / config.filename).is_file():
+            config = replace(config, filename="1) K1_Customer Ledger_HCK_MF.xlsm")
         partial = parse_workbook(base_path, config)
         combined.source_files.extend(partial.source_files)
         combined.summary_units.extend(partial.summary_units)

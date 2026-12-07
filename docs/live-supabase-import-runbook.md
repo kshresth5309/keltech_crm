@@ -33,11 +33,14 @@ Set the database URL without committing it:
 $env:SUPABASE_DATABASE_URL = "<paste Supabase Postgres URI here>"
 ```
 
-Then run the import:
+For the initial load into an empty CRM database, run:
 
 ```powershell
 python -m keltech_importer import
 ```
+
+The loader stops before writing if the database already has units. Use the
+[ledger refresh handoff](ledger-refresh-2026-12-07.md) for the updated workbooks.
 
 Dry-run remains available without a database:
 

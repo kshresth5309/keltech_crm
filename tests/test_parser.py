@@ -4,6 +4,7 @@ from pathlib import Path
 from openpyxl import Workbook
 
 from keltech_importer.constants import LEDGER_FILES
+from keltech_importer.parser import extract_summary_rows
 from keltech_importer.parser import extract_unit_ledger
 from keltech_importer.parser import parse_project
 
@@ -55,6 +56,27 @@ class ParserTests(unittest.TestCase):
 
 
 class ParserUnitExtractionTests(unittest.TestCase):
+    def test_updated_summary_uses_flat_number_and_current_status_headers(self):
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "Summary"
+        headers = [
+            "S. No.", "Floor ", "Block", "Flat No.", "Sold / Unsold Status",
+            "Unit Status", "Unit Current Status", "Balance Due Amount",
+            "BSP Due % (As per Payment Plan)", "Total Received % Agast. BSP Due",
+        ]
+        data = [1, "12", "K1", "K1-1203A", "Sold", "Active", "Legal", 151, 0.8, 0.5]
+        for col, header in enumerate(headers, start=1):
+            ws.cell(4, col, header)
+            ws.cell(5, col, data[col - 1])
+
+        summary, = extract_summary_rows(wb, "updated.xlsm", "K1")
+        self.assertEqual(
+            (summary.unit_id, summary.floor, summary.status_raw, summary.balance,
+             summary.bsp_due_pct, summary.received_pct),
+            ("K1-1203A", "12", "Legal", 151, 0.8, 0.5),
+        )
+
     def test_payment_plan_due_fields_are_parsed_from_ledger_rows(self):
         wb = Workbook()
         ws = wb.active

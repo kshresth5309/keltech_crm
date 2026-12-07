@@ -35,6 +35,13 @@ def load_project(project: ProjectData, issues: list[ImportIssue], database_url: 
 
     with psycopg.connect(database_url) as conn:
         with conn.cursor() as cur:
+            cur.execute("lock table public.units in share row exclusive mode")
+            cur.execute("select exists (select 1 from public.units)")
+            if cur.fetchone()[0]:
+                raise RuntimeError(
+                    "The ledger importer is for an initial load only. "
+                    "Use a reconciled refresh for a database that already has units."
+                )
             cur.execute(
                 """
                 insert into public.import_batches (status, source_system, metadata)
