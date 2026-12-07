@@ -3,9 +3,9 @@
 ## Workbook Preflight
 
 The five updated workbooks in Downloads match all 360 original canonical unit
-IDs across Summary and unit ledger tabs. The local July workbooks served as the
-baseline for this comparison. Production rows and staff edits still need
-reconciliation.
+IDs across Summary and unit ledger tabs. Use December as the source of truth
+for imported fields. The July workbooks served as the offline baseline. The
+production inventory and ledger row counts below also matched that baseline.
 
 | Record type | July workbooks | December workbooks |
 | --- | ---: | ---: |
@@ -24,15 +24,36 @@ with differences between the Summary and individual ledger demand or receipt
 totals. The two Summary percentage columns contain 227 Excel error cells
 combined. Review whether each percentage is applicable or needs a source fix.
 
+## Production Read-Only Checks
+
+- Production has one completed import batch. The two operational bookings are
+  cancelled. The two operational receipt entries are cancelled or superseded.
+  Preserve these records for history. Recheck for new active records during
+  the refresh rehearsal and immediately before applying it.
+- One customer correction exists for `K1-1404`. Check it against the updated
+  workbook and retain its audit history. Review any conflict with the
+  workbook before changing the effective customer fields.
+- There are 32 distinct imported payment plan rows referenced by construction
+  links, collection triggers, demand cases, or generated documents. December
+  uniquely matches 31 by unit, milestone label, and terms, on the same source
+  row. Retain their IDs.
+- `K2-1201A` is a cancellation/surrender case. Its old approved construction
+  link points to a superstructure milestone. December has a possession
+  milestone at that row. Preserve the old link as history and retire it from
+  current eligibility. The replacement possession row needs its own identity.
+- The linked demand case on `K1-1003` is drafting. Preserve its existing
+  linkage and generated-document history, and check the updated ledger
+  amounts before any issuance.
+
 ## Release Handoff
 
 1. Take a private backup and use an isolated database copy for the refresh
    rehearsal. Reconcile the December rows against the actual production import
    snapshot and operational records in the copy.
-2. Match by canonical unit ID. Review customer, booking and financial fields
-   cleared in Excel before treating the blanks as deletions. Preserve CRM-only
-   records, including booking and receipt history, document links, corrections,
-   issued demands, and construction progress.
+2. Match by canonical unit ID. Confirm that the parser distinguishes an Excel
+   error from an intentional blank before applying cleared fields. Preserve
+   CRM-only records, including booking and receipt history, document links,
+   corrections, issued demands, and construction progress.
 3. Reconcile individual receipts and demands, including workbook rows that
    duplicate entries already recorded in the CRM. Preserve stable source IDs
    referenced by construction and generated-document workflows, including
