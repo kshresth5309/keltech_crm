@@ -96,6 +96,7 @@ export const receiptColumns: Array<LedgerColumn<ReceiptLine>> = [
 
 export const paymentPlanColumns: Array<LedgerColumn<PaymentPlanMilestone>> = [
   { key: "sequence", header: "#", render: (row) => row.sequence_no },
+  { key: "plan", header: "Plan", render: (row) => compactText(normalizePaymentPlan(row).planName) },
   { key: "dueDate", header: "Due Date", render: (row) => formatDate(normalizePaymentPlan(row).dueDate) },
   { key: "milestone", header: "Original Milestone", render: (row) => row.milestone_raw },
   { key: "bucket", header: "Normalized Bucket", render: (row) => paymentPlanBucketLabel(row) },

@@ -3,6 +3,7 @@ type RawValues = Record<string, unknown> | null | undefined;
 export type PaymentPlanConfidence = "exact" | "inferred" | "manual_review" | "unparsed";
 
 export type NormalizedPaymentPlan = {
+  planName: string | null;
   originalMilestone: string;
   normalizedBucket: string;
   constructionStage: string | null;
@@ -64,6 +65,7 @@ export function normalizePaymentPlan(row: PaymentPlanSourceRow): NormalizedPayme
   const confidence = paymentPlanConfidence(inferred.normalizedBucket, hasTypedValues, hasDerivedValues);
 
   return {
+    planName: paymentPlanName(row.raw_values),
     originalMilestone,
     normalizedBucket: inferred.normalizedBucket,
     constructionStage: inferred.constructionStage,
@@ -108,7 +110,7 @@ export function paymentPlanDueAmount(row: {
   total_amount?: number | string | null;
   raw_values?: RawValues;
 }) {
-  const typedValue = numericValue(row.due_amount) ?? numericValue(row.total_amount);
+  const typedValue = numericValue(row.total_amount) ?? labelledTotalAmount(row.raw_values) ?? numericValue(row.due_amount);
   if (typedValue !== null) return typedValue;
 
   const rawTotal = rawTotalAmount(row.raw_values);
@@ -125,6 +127,10 @@ export function paymentPlanDueAmount(row: {
 export function paymentPlanBasis(rawValues: RawValues) {
   const basisRaw = rawValues?.basisRaw;
   if (typeof basisRaw === "string" && basisRaw.trim()) return basisRaw.trim();
+  const compoundTerms = orderedRawValues(rawValues).find(
+    (value): value is string => typeof value === "string" && /\d\s*%\s*\+/.test(value),
+  );
+  if (compoundTerms) return compoundTerms.trim();
 
   const c6 = rawValues?.c6;
   if (typeof c6 === "string" && c6.trim()) return c6.trim();
@@ -137,6 +143,11 @@ export function paymentPlanBasis(rawValues: RawValues) {
   }
 
   return null;
+}
+
+export function paymentPlanName(rawValues: RawValues) {
+  const name = rawValues?.planName;
+  return typeof name === "string" && name.trim() ? name.trim() : null;
 }
 
 export function paymentPlanDueDate(row: PaymentPlanSourceRow) {
@@ -170,7 +181,7 @@ export function paymentPlanGstPercent(row: PaymentPlanSourceRow) {
 }
 
 export function paymentPlanTotalAmount(row: PaymentPlanSourceRow) {
-  const typedTotal = numericValue(row.total_amount) ?? numericValue(row.due_amount);
+  const typedTotal = numericValue(row.total_amount) ?? labelledTotalAmount(row.raw_values) ?? numericValue(row.due_amount);
   if (typedTotal !== null) return typedTotal;
 
   return rawTotalAmount(row.raw_values);
@@ -299,11 +310,15 @@ function numericValue(value: unknown) {
 }
 
 function rawTotalAmount(rawValues: RawValues) {
-  const explicitTotal = numericValue(rawValues?.totalAmount ?? rawValues?.total);
+  const explicitTotal = labelledTotalAmount(rawValues);
   if (explicitTotal !== null) return explicitTotal;
 
   const c5 = numericValue(rawValues?.c5);
   return c5 !== null && Math.abs(c5) >= 100 ? c5 : null;
+}
+
+function labelledTotalAmount(rawValues: RawValues) {
+  return numericValue(rawValues?.totalAmount ?? rawValues?.total);
 }
 
 function percentValue(value: unknown) {
