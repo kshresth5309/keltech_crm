@@ -387,6 +387,10 @@ deno_version = 2
 # authorization is enforced by admin-only RPCs using the caller JWT/auth.uid().
 verify_jwt = false
 
+[functions.crm-agent-read]
+# This function validates a separate OAuth issuer and resource audience itself.
+verify_jwt = false
+
 # [edge_runtime.secrets]
 # secret_key = "env(SECRET_VALUE)"
 
