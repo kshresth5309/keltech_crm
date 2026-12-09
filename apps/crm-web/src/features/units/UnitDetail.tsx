@@ -14,6 +14,7 @@ import { UnitHistoryPanel } from "../history/UnitHistoryPanel";
 import { saveIssueReview, useUnitDetail } from "./api";
 import { CustomerEditDrawer, UnitEditDrawer } from "./EditDrawers";
 import { ExpandableSection } from "./ExpandableSection";
+import { formatInvestorPayable, investorStatusParts, type UnitInvestorDetails } from "./investorDetails";
 import { LedgerMiniTable } from "./LedgerMiniTable";
 import { SourceTraceBlock } from "./SourceTraceBlock";
 import {
@@ -38,9 +39,10 @@ import type {
 type UnitDetailProps = {
   unit: UnitRow | null;
   profile: AppProfile;
+  investor?: { row: UnitInvestorDetails | undefined; loading: boolean; unavailable: boolean };
 };
 
-export function UnitDetail({ unit, profile }: UnitDetailProps) {
+export function UnitDetail({ unit, profile, investor }: UnitDetailProps) {
   const { session } = useAuth();
   const detail = useUnitDetail(unit?.unit_id ?? null, profile.role);
   const refreshBookingWorkflow = useRefreshBookingWorkflow();
@@ -231,6 +233,20 @@ export function UnitDetail({ unit, profile }: UnitDetailProps) {
               <Fact label="Status" value={statusLabel(unit.status_bucket)} />
               <Fact label="Sub-status" value={subStatusLabel(unit.current_status_raw)} />
             </Section>
+
+            {investor && (
+              <Section title="Investor / Payable">
+                {investor.loading ? <p className="muted">Loading investor details...</p>
+                  : investor.unavailable ? <p className="muted" role="status">Investor details unavailable.</p>
+                  : investor.row ? (
+                    <>
+                      <Fact label="Investor name" value={investor.row.investor_name || "Not specified"} />
+                      <Fact label="Investor status" value={investorStatusParts(investor.row.investor_status_raw).join(" / ") || "Not specified"} />
+                      <Fact label="Net payable to investor / RC / OC" value={formatInvestorPayable(investor.row.net_payable_inr)} />
+                    </>
+                  ) : <p className="muted">No investor workbook entry for this flat.</p>}
+              </Section>
+            )}
 
             <BookingHistoryCard
               bookings={detail.data?.bookingHistory ?? []}

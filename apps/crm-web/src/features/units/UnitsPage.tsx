@@ -7,9 +7,11 @@ import { PageHeader } from "../../components/ui/PageHeader";
 import { ViewToolbar } from "../../components/ui/ViewToolbar";
 import type { AppProfile } from "../auth/profile";
 import { formatCurrency } from "../../lib/format";
+import { canViewPii } from "../../lib/roles";
 import { filterUnits, fundingDetails, paginateUnits, sortUnits, uniqueSorted, unitTypeFilterValue, type PageSize } from "./filtering";
 import { pageCountForSize, pageSizeLabel } from "./ledger";
-import { useUnits } from "./api";
+import { useUnitInvestorDetails, useUnits } from "./api";
+import { emptyInvestorFilters, investorNameOptions, investorStatusParts, matchesInvestorFilters } from "./investorDetails";
 import { UnitDetail } from "./UnitDetail";
 import { UnitTable } from "./UnitTable";
 import type { UnitFilters, UnitRow, UnitSort } from "./types";
@@ -26,6 +28,11 @@ export function UnitsPage() {
   const requestedUnitId = searchParams.get("unit");
   const appliedRequestedUnitId = useRef<string | null>(null);
   const units = useUnits(profile.role);
+  const investorAccess = profile.is_active && canViewPii(profile.role);
+  const investors = useUnitInvestorDetails(profile.user_id, profile.role, profile.is_active);
+  const [investorFilters, setInvestorFilters] = useState(emptyInvestorFilters);
+  const investorRows = investorAccess && investors.isSuccess ? investors.data : undefined;
+  const investorsByUnit = useMemo(() => new Map(investorRows?.map((row) => [row.unit_id, row])), [investorRows]);
   const [filters, setFilters] = useState<UnitFilters>({
     search: "",
     tower: "all",
@@ -41,7 +48,13 @@ export function UnitsPage() {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState<PageSize>(25);
 
-  const filteredUnits = useMemo(() => sortUnits(filterUnits(units.data ?? [], filters), sort), [units.data, filters, sort]);
+  const filteredUnits = useMemo(() => {
+    const result = filterUnits(units.data ?? [], filters);
+    return sortUnits(
+      investorRows ? result.filter((unit) => matchesInvestorFilters(investorsByUnit.get(unit.unit_id), investorFilters)) : result,
+      sort,
+    );
+  }, [units.data, filters, sort, investorRows, investorsByUnit, investorFilters]);
   const pageCount = pageCountForSize(filteredUnits.length, pageSize);
   const activePage = pageSize === "all" ? 1 : Math.min(Math.max(1, page), pageCount);
   const pagedUnits = useMemo(() => paginateUnits(filteredUnits, activePage, pageSize), [filteredUnits, activePage, pageSize]);
@@ -55,7 +68,7 @@ export function UnitsPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [filters, pageSize, sort]);
+  }, [filters, investorFilters, pageSize, sort]);
 
   useEffect(() => {
     const nextSelectedUnitId = visibleSelectedUnit?.unit_id ?? null;
@@ -121,6 +134,7 @@ export function UnitsPage() {
             )}
             filters={(
 
+          <>
           <div className="filters units-filters">
             <Filter size={15} aria-hidden="true" />
             <Select label="Tower" value={filters.tower} onChange={(tower) => setFilters((current) => ({ ...current, tower }))} options={towers} />
@@ -154,12 +168,52 @@ export function UnitsPage() {
               className="text-button"
               onClick={() => {
                 setFilters({ search: "", tower: "all", status: "all", floor: "all", funding: "all", fundingDetail: "all", unitType: "all", balanceBand: "all" });
+                setInvestorFilters(emptyInvestorFilters);
                 setSort("unit_asc");
               }}
             >
               Reset
             </button>
           </div>
+          {investorRows && investorRows.length > 0 && (
+            <div className="filters unit-investor-filters" role="group" aria-label="Investor and payable filters">
+              <label className="filter-field">
+                <span>Investor name</span>
+                <select value={investorFilters.name} onChange={(event) => setInvestorFilters((current) => ({ ...current, name: event.target.value }))}>
+                  <option value="">All investors</option>
+                  {investorNameOptions(investorRows).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                </select>
+              </label>
+              <label className="filter-field">
+                <span>Investor status</span>
+                <select value={investorFilters.status} onChange={(event) => setInvestorFilters((current) => ({ ...current, status: event.target.value }))}>
+                  <option value="">All investor statuses</option>
+                  {uniqueSorted(investorRows.flatMap((row) => investorStatusParts(row.investor_status_raw))).map((status) => <option key={status}>{status}</option>)}
+                </select>
+              </label>
+              <label className="filter-field">
+                <span>Net payable</span>
+                <select value={investorFilters.payable} onChange={(event) => setInvestorFilters((current) => ({ ...current, payable: event.target.value as typeof current.payable }))}>
+                  <option value="all">All payables</option>
+                  <option value="recorded">Amount recorded</option>
+                  <option value="blank">Amount not specified</option>
+                </select>
+              </label>
+              {(["min", "max"] as const).map((bound) => (
+                <label className="filter-field" key={bound}>
+                  <span>{bound === "min" ? "Min payable (INR)" : "Max payable (INR)"}</span>
+                  <input
+                    type="number"
+                    step="0.01"
+                    value={investorFilters[bound]}
+                    disabled={investorFilters.payable === "blank"}
+                    onChange={(event) => setInvestorFilters((current) => ({ ...current, [bound]: event.target.value }))}
+                  />
+                </label>
+              ))}
+            </div>
+          )}
+          </>
             )}
             summary={(
 
@@ -230,7 +284,15 @@ export function UnitsPage() {
           )}
         </div>
 
-        <UnitDetail unit={visibleSelectedUnit} profile={profile} />
+        <UnitDetail
+          unit={visibleSelectedUnit}
+          profile={profile}
+          investor={investorAccess ? {
+            row: investorsByUnit.get(visibleSelectedUnit?.unit_id ?? ""),
+            loading: investors.isLoading,
+            unavailable: investors.isError,
+          } : undefined}
+        />
       </section>
     </main>
   );
