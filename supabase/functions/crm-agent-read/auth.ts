@@ -14,14 +14,21 @@ export function createTokenVerifier(options: {
         requiredClaims: ["exp", "sub"],
         algorithms: ["RS256", "ES256"],
       });
-      const clientId = payload.client_id;
-      // Reject multi-audience tokens, including tokens usable by the CRM web app.
+      // Auth0's default token profile uses azp; RFC 9068 uses client_id.
+      const clientId = payload.client_id === undefined
+        ? payload.azp
+        : payload.client_id;
+      const resourceOnly = payload.aud === options.resource ||
+        (Array.isArray(payload.aud) && payload.aud.length === 1 &&
+          payload.aud[0] === options.resource);
       if (
-        payload.aud !== options.resource || typeof clientId !== "string" ||
+        !resourceOnly || typeof clientId !== "string" ||
+        (payload.azp !== undefined && payload.azp !== clientId) ||
         !options.clientIds.has(clientId) ||
         typeof payload.scope !== "string" ||
         !payload.scope.split(/\s+/).includes(options.scope) ||
-        !payload.sub
+        !payload.sub || payload.gty === "client-credentials" ||
+        payload.sub.endsWith("@clients")
       ) return null;
       return { subject: payload.sub, clientId };
     } catch {

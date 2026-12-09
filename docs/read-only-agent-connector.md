@@ -24,7 +24,8 @@ Apply the reviewed migration `20261209123400_read_only_agent_access.sql`.
 1. Choose an established OAuth issuer **separate from the CRM's Supabase
    sign-in issuer**. Configure authorization code with PKCE S256 and an
    access-token JWT signed with ES256 or RS256. The token must contain
-   the exact MCP audience, a stable subject and `client_id`, `exp`,
+   only the exact MCP audience, a stable subject and `client_id` (or Auth0's
+   `azp`), `exp`,
    and a space-separated `scope` containing `crm:read`. Do not use a
    broker that gives plugins a CRM browser session token.
 2. Register distinct clients for Kai and, later, Perisclaw. Use the callback

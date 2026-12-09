@@ -26,12 +26,32 @@ Deno.test("accepts only the approved issuer, audience, scope, client and signatu
     subject: "owner",
     clientId: "kai",
   });
+  assertEquals(
+    await authorize(await token({ client_id: undefined, azp: "kai" })),
+    { subject: "owner", clientId: "kai" },
+  );
+  assertEquals(
+    await authorize(
+      await token({
+        client_id: undefined,
+        azp: "kai",
+        aud: [expected.resource],
+      }),
+    ),
+    { subject: "owner", clientId: "kai" },
+  );
   for (
     const claims of [
       { aud: "authenticated" },
       { aud: [expected.resource, "authenticated"] },
       { iss: "https://wrong.test/" },
       { client_id: "other-agent" },
+      { client_id: undefined, azp: "other-agent" },
+      { client_id: "kai", azp: "other-agent" },
+      { client_id: "other-agent", azp: "kai" },
+      { client_id: null, azp: "kai" },
+      { gty: "client-credentials" },
+      { sub: "kai@clients" },
       { scope: "openid" },
       { exp: 1 },
       { sub: "" },
