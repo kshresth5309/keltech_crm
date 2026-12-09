@@ -4,7 +4,7 @@
   command = "pnpm run build"
   publish = "dist"
   # Database releases still need a Git-linked preview and a verifiable build SHA.
-  ignore = "git diff --quiet \"$CACHED_COMMIT_REF\" \"$COMMIT_REF\" -- . ../../keltech_importer ../../supabase/migrations ../../scripts/refresh-december-ledgers.sql"
+  ignore = "git diff --quiet \"$CACHED_COMMIT_REF\" \"$COMMIT_REF\" -- ':(top)apps/crm-web' ':(top)keltech_importer' ':(top)supabase/migrations' ':(top)scripts/refresh-december-ledgers.sql' ':(top)scripts/reconcile-december-payment-plans.sql'"
 
 [build.environment]
   NODE_VERSION = "22"
@@ -12,6 +12,8 @@
 
 [context.production]
   command = "pnpm run build"
+  # Every reviewed main release needs a production build with the merged SHA.
+  ignore = "exit 1"
 
 [context.deploy-preview]
   command = "pnpm run build"
