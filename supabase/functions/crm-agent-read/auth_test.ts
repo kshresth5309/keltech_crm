@@ -60,4 +60,22 @@ Deno.test("accepts only the approved issuer, audience, scope, client and signatu
     assertEquals(await authorize(await token(claims)), null);
   }
   assertEquals(await authorize(await token({}, other.privateKey)), null);
+  assertEquals(
+    await authorize(
+      await token({
+        aud: [expected.resource, "https://auth.example.test/userinfo"],
+        scope: "openid crm:read",
+      }),
+    ),
+    { subject: "owner", clientId: "kai" },
+  );
+  assertEquals(
+    await authorize(
+      await token({
+        aud: [expected.resource, "https://elsewhere.example.test/userinfo"],
+        scope: "openid crm:read",
+      }),
+    ),
+    null,
+  );
 });

@@ -18,15 +18,24 @@ export function createTokenVerifier(options: {
       const clientId = payload.client_id === undefined
         ? payload.azp
         : payload.client_id;
-      const resourceOnly = payload.aud === options.resource ||
-        (Array.isArray(payload.aud) && payload.aud.length === 1 &&
-          payload.aud[0] === options.resource);
+      const scope = typeof payload.scope === "string"
+        ? payload.scope.split(/\s+/)
+        : [];
+      const userInfo = new URL("/userinfo", options.issuer).href;
+      const audiences = Array.isArray(payload.aud)
+        ? payload.aud
+        : [payload.aud];
+      // Auth0 can add its own UserInfo audience for OpenID Connect.
+      const resourceBound = audiences.includes(options.resource) &&
+        audiences.every((aud) =>
+          aud === options.resource ||
+          (aud === userInfo && scope.includes("openid"))
+        );
       if (
-        !resourceOnly || typeof clientId !== "string" ||
+        !resourceBound || typeof clientId !== "string" ||
         (payload.azp !== undefined && payload.azp !== clientId) ||
         !options.clientIds.has(clientId) ||
-        typeof payload.scope !== "string" ||
-        !payload.scope.split(/\s+/).includes(options.scope) ||
+        !scope.includes(options.scope) ||
         !payload.sub || payload.gty === "client-credentials" ||
         payload.sub.endsWith("@clients")
       ) return null;
