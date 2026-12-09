@@ -2,6 +2,27 @@ import { describe, expect, it } from "vitest";
 import { normalizePaymentPlan } from "./paymentPlanNormalizer";
 
 describe("payment plan normalization overlay", () => {
+  it("keeps compound terms on existing imported possession rows", () => {
+    const plan = normalizePaymentPlan({
+      milestone_raw: "On Intimation of possession",
+      due_percent: 5,
+      due_amount: 658321,
+      raw_values: { c5: "5% + Other Charges", c7: 658321 },
+    });
+    expect(plan.basis).toBe("5% + Other Charges");
+    expect(plan.dueAmount).toBe(658321);
+  });
+
+  it("exposes the original title and explicitly labelled installment total", () => {
+    const plan = normalizePaymentPlan({
+      due_amount: 3050692.5,
+      raw_values: { planName: "SPECIAL PAYMENT PLAN", baseAmount: 3050692.5, totalAmount: 3193917.5 },
+    });
+    expect(plan.planName).toBe("SPECIAL PAYMENT PLAN");
+    expect(plan.totalAmount).toBe(3193917.5);
+    expect(plan.dueAmount).toBe(3193917.5);
+  });
+
   it("derives booking percent from live-style raw values without mutating source data", () => {
     const rawValues = {
       c1: "At the time of Booking",

@@ -4,6 +4,7 @@ import warnings
 import re
 from collections import defaultdict
 from dataclasses import replace
+from datetime import date
 from pathlib import Path
 from typing import Any
 
@@ -175,6 +176,26 @@ def payment_plan_due_amount(ws, row: int, start_col: int, end_col: int) -> float
     return None
 
 
+def payment_plan_row_values(ws, row, end_col, plan_name, amount_columns):
+    raw = row_values(ws, row, 1, end_col)
+    if plan_name:
+        raw["planName"] = plan_name
+    for col in range(1, end_col + 1):
+        value = ws.cell(row, col).value
+        if isinstance(value, date):
+            raw.setdefault("dueDate", as_date(value))
+        if col > 1 and isinstance(value, str):
+            text = value.strip()
+            if re.search(r"\d\s*%\s*\+", text):
+                raw["basisRaw"] = text
+    for name, col in amount_columns.items():
+        value = ws.cell(row, col).value
+        amount = as_number(value)
+        if amount is not None or value in (0, "0"):
+            raw[name] = amount if amount is not None else 0
+    return raw
+
+
 def payment_plan_bucket(milestone: str) -> str | None:
     text = milestone.strip().lower()
     if "booking" in text:
@@ -196,12 +217,10 @@ def payment_plan_bucket(milestone: str) -> str | None:
     return None
 
 
-def looks_like_payment_plan_row(ws, row: int, end_col: int) -> bool:
-    first = clean(ws.cell(row, 1).value)
-    if not isinstance(first, str) or not first.strip():
+def looks_like_payment_plan_row(ws, row: int, end_col: int, label: str | None) -> bool:
+    if not label:
         return False
-
-    lower = first.strip().lower()
+    lower = label.lower()
     if lower in {"payment plan", "installment", "particulars"}:
         return False
 
@@ -286,6 +305,9 @@ def extract_unit_ledger(
         )
 
     payment_plan_started = False
+    payment_plan_name = None
+    payment_plan_amount_columns = {}
+    payment_plan_end_col = min(ws.max_column, 14)
     transaction_started = False
     current_section = None
     charge_types: list[str] = []
@@ -296,7 +318,11 @@ def extract_unit_ledger(
 
         if isinstance(first, str) and first == "Payment Plan":
             payment_plan_started = True
+            payment_plan_name = clean(ws.cell(row, 3).value)
+            payment_plan_amount_columns = {}
             continue
+        if isinstance(first, str) and first.casefold() in {"demand as per payment plan", "date"}:
+            payment_plan_started = False
         if isinstance(first, str) and first == "Charge Wise Transaction Detail":
             transaction_started = True
             payment_plan_started = False
@@ -323,9 +349,26 @@ def extract_unit_ledger(
                     )
                 )
 
-        if payment_plan_started and isinstance(first, str):
-            payment_plan_end_col = min(ws.max_column, 14)
-            if looks_like_payment_plan_row(ws, row, payment_plan_end_col):
+        if payment_plan_started:
+            if first is None or (isinstance(first, str) and first.casefold() in {"installment", "particulars"}):
+                headers = {
+                    str(ws.cell(row, col).value or "").strip().casefold(): col
+                    for col in range(2, payment_plan_end_col + 1)
+                }
+                total_col = headers.get("total") or headers.get("total amount")
+                if total_col and headers.get("bsp"):
+                    payment_plan_amount_columns = {"totalAmount": total_col, "baseAmount": headers["bsp"]}
+                    continue
+            raw_values = payment_plan_row_values(
+                ws, row, payment_plan_end_col, payment_plan_name, payment_plan_amount_columns
+            )
+            label = first if isinstance(first, str) else None
+            if isinstance(first, date) or first is None:
+                label = raw_values.get("dueDate")
+            if looks_like_payment_plan_row(ws, row, payment_plan_end_col, label):
+                due_amount = raw_values.get("totalAmount") if "totalAmount" in payment_plan_amount_columns else (
+                    payment_plan_due_amount(ws, row, 2, payment_plan_end_col)
+                )
                 payment_plan_lines.append(
                     PaymentPlanMilestone(
                         unit_id=unit_id,
@@ -334,11 +377,11 @@ def extract_unit_ledger(
                         source_sheet=sheet_name,
                         source_row=row,
                         sequence_no=len(payment_plan_lines) + 1,
-                        milestone_raw=first,
-                        milestone_bucket=payment_plan_bucket(first),
+                        milestone_raw=label,
+                        milestone_bucket=payment_plan_bucket(label),
                         due_percent=payment_plan_due_percent(ws, row, 2, payment_plan_end_col),
-                        due_amount=payment_plan_due_amount(ws, row, 2, payment_plan_end_col),
-                        raw_values=row_values(ws, row, 1, payment_plan_end_col),
+                        due_amount=due_amount,
+                        raw_values=raw_values,
                     )
                 )
 

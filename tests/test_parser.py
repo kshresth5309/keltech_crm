@@ -1,4 +1,5 @@
 import unittest
+from datetime import date
 from pathlib import Path
 
 from openpyxl import Workbook
@@ -56,6 +57,53 @@ class ParserTests(unittest.TestCase):
 
 
 class ParserUnitExtractionTests(unittest.TestCase):
+    def test_payment_plan_preserves_dated_installments_and_original_terms(self):
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "K1-1704"
+        ws.append(["Payment Plan", None, "SPECIAL PAYMENT PLAN"])
+        ws.append([date(2025, 8, 1), None, 0.2, "On BSP", None, None, 2480000])
+        ws["C2"].number_format = "0%"
+        ws.append([None, None, None, date(2025, 12, 1), 0.1, "Of Sales Price"])
+        ws["E3"].number_format = "0%"
+        ws.append(["On Intimation of possession", None, None, None, "5% + Other Charges", None, 658321])
+        ws.append(["Charge Wise Transaction Detail"])
+
+        _, _, rows, _, _, _ = extract_unit_ledger(wb, "ledger.xlsm", "K1", ws.title)
+        self.assertEqual([r.source_row for r in rows], [2, 3, 4])
+        self.assertEqual([r.due_amount for r in rows], [2480000, None, 658321])
+        self.assertEqual([r.due_percent for r in rows], [20, 10, 5])
+        self.assertEqual([r.raw_values.get("dueDate") for r in rows], ["2025-08-01", "2025-12-01", None])
+        self.assertEqual(rows[0].milestone_bucket, "schedule_date")
+        self.assertEqual(rows[2].raw_values["planName"], "SPECIAL PAYMENT PLAN")
+        self.assertEqual(rows[2].raw_values["basisRaw"], "5% + Other Charges")
+
+    def test_payment_plan_does_not_import_subsequent_demand_section(self):
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "K2-1103"
+        ws.append(["Payment Plan"])
+        ws.append(["At Booking", None, "10%", None, 10000])
+        ws.append(["Demand as per Payment Plan"])
+        ws.append(["Date"])
+        ws.append(["Balance", None, 25000])
+
+        _, _, rows, _, _, _ = extract_unit_ledger(wb, "ledger.xlsm", "K2", ws.title)
+        self.assertEqual([r.milestone_raw for r in rows], ["At Booking"])
+
+    def test_payment_plan_uses_labelled_total_for_itemised_amounts(self):
+        wb = Workbook()
+        ws = wb.active
+        ws.title = "K4-402"
+        ws.append(["Payment Plan"])
+        ws.append([None] * 6 + ["BSP", "Others", "Total"])
+        ws.append(["Within 30 Days of Booking + Lease Rent", None, None, "85%", None, None, 3050692.50, 143225, 3193917.50])
+        ws.append(["On the offer of Possession + Others", None, None, "5%", None, None, 179452.50, 88700, 268152.50])
+
+        _, _, rows, _, _, _ = extract_unit_ledger(wb, "ledger.xlsm", "K4", ws.title)
+        self.assertEqual([r.due_amount for r in rows], [3193917.50, 268152.50])
+        self.assertEqual(rows[0].raw_values["baseAmount"], 3050692.50)
+
     def test_updated_summary_uses_flat_number_and_current_status_headers(self):
         wb = Workbook()
         ws = wb.active

@@ -142,6 +142,7 @@ function ReceiptCells({ row }: { row: LedgerReceiptRow }) {
 function PaymentPlanHeader() {
   return (
     <>
+      <th>Plan</th>
       <th>Due Date</th>
       <th>Original Milestone</th>
       <th>Normalized Bucket</th>
@@ -165,6 +166,7 @@ function PaymentPlanCells({ row }: { row: LedgerPaymentPlanRow }) {
 
   return (
     <>
+      <td>{compactText(normalized.planName)}</td>
       <td>{formatDate(normalized.dueDate)}</td>
       <td className="ledger-source-values-cell">{row.milestone_raw}</td>
       <td>{paymentPlanBucketLabel(row)}</td>
