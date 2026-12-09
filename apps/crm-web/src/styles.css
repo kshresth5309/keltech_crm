@@ -3738,9 +3738,21 @@ p {
   width: min(154px, 100%);
 }
 
-.ui-view-toolbar__filters .filter-field select {
+.ui-view-toolbar__filters .filter-field select,
+.ui-view-toolbar__filters .unit-investor-filters .filter-field input {
   height: 34px;
   border-radius: var(--radius-sm);
+}
+
+.ui-view-toolbar__filters .unit-investor-filters {
+  flex: 1 0 100%;
+  min-width: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--color-border);
+}
+
+.unit-investor-filters select {
+  min-width: 0;
 }
 
 .ui-view-toolbar__summary {

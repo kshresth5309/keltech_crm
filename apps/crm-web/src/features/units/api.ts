@@ -22,6 +22,7 @@ import type {
   UnitRow,
 } from "./types";
 import { attachUnitSearchMetadata, fetchUnitSearchMetadata } from "./searchMetadata";
+import type { UnitInvestorDetails } from "./investorDetails";
 
 export type UnitDetailData = {
   booking: BookingRow | null;
@@ -58,6 +59,22 @@ export function useUnits(role: AppRole | null | undefined) {
 
       if (error) throw error;
       return attachUnitSearchMetadata((data ?? []) as UnitRow[], metadata) as UnitRow[];
+    },
+  });
+}
+
+export function useUnitInvestorDetails(userId: string, role: AppRole, active: boolean) {
+  return useQuery({
+    queryKey: ["unit-investor-details", userId, role],
+    enabled: active && canViewPii(role),
+    retry: false,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("unit_investor_details")
+        .select("unit_id,investor_name,investor_status_raw,net_payable_inr")
+        .order("unit_id");
+      if (error) throw error;
+      return (data ?? []) as UnitInvestorDetails[];
     },
   });
 }
